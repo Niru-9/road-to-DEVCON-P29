@@ -1,92 +1,32 @@
-# CommonsFund — Devcon India Quadratic Crowdfunding dApp
-## Two Hundred Small Backers Beat One Whale
+# Chorus frontend
 
-High-fidelity, production-grade Web3 frontend built with Vite, React 18, TypeScript, Tailwind CSS, and Viem for Problem Statement 2 (Road to Devcon India Quadratic Matching & Commons Allocation).
+Chorus is a React 18 and TypeScript application built with Vite. The [visitor brief](PROMPT.md) sets the content priorities. The [presentation guide](../DEMO.md) covers startup and the classroom walkthrough.
 
-Inspired by the luxury obsidian design system (`82173.png`), this dApp pairs editorial serif typography (`Playfair Display`) and modern sans-serif (`Plus Jakarta Sans`) with organic fluid silk mesh gradients, real onchain telemetry, and an independent mathematical audit engine.
+## Public experience
 
----
+The landing page should answer three questions before exposing any technical detail. What does Chorus fund? Why should the number of contributors matter? What can a visitor do today?
 
-## 🎨 Visual System & Palette (Obsidian Deep Luxury Dark)
+The public route uses the existing round and results endpoints. With the API offline, the original closed Sepolia round can display the two historical project records from deployments/sepolia.json. The address and chain must match. No funding balances are inferred from the archive. Use registered names and recorded balances. Keep any editorial descriptions tied to the actual projects. A worked example uses hypothetical figures and requires no wallet. Visitors should be able to read the explanation even if the service is offline.
 
-- **Obsidian Deep**: `#11130B` (Overall canvas background)
-- **Obsidian Card**: `#262B1A` & `#191C10` (Card containers with 1px border `rgba(219, 227, 233, 0.08)`)
-- **Canvas**: `#FBFBF8` (Crisp text & editorial headings)
-- **Mist**: `#DBE3E9` (Secondary metadata, telemetry, and subtle borders)
-- **Cornflower**: `#6AA6DA` (Primary action, wallet connection, active states)
-- **Pear**: `#E1E5AC` (Editorial italics accent, formula badges, and math highlights)
-- **Fluid Mesh Ribbon**: Layered organic Bézier SVG flow visual in lime-pear and cornflower-blue.
+## Contributor route
 
----
+Discover displays the close date, sponsor pool, and project totals from the verified round. The matching explanation uses Base UI Popover. Static SVG covers identify the two learning formats. On small screens, the contribution form follows the project introduction.
 
-## 🏛️ On-Chain Deployment & Real Protocol Integration
+The homepage opens /app. The lazy-loaded Contributor component uses hash navigation for Discover, Saved, project details and My giving. WalletPanel connects an injected wallet, supports switching to Sepolia and reads the balance directly through the provider. My giving groups receipts by project for the connected wallet, separates personal gifts from all direct contributions and labels computed matches as estimates until finalization. The contribution notice distinguishes confirmation from indexing. The Anvil rehearsal renders the history against the API and checks wallet filtering, receipt links and funding totals. Browser storage retains project bookmarks.
 
-All data and unsigned transactions target the live verified contract on Ethereum Sepolia:
-- **Contract Address**: [`0x634740A6D3334e23c24B22F73C01e69431d8310F`](https://sepolia.etherscan.io/address/0x634740A6D3334e23c24B22F73C01e69431d8310F)
-- **Deployment Block**: `12024921` (tx `0x9920560939f964b6f4ecb6e39e5d7b146eb645528e2f252645959ed689cb5b9c`)
-- **Round Operator (Arjun)**: `0x0d3477209913afFAF06CDe63Dd0F13f4C5728135`
-- **Active Window**: Oct 30, 2026 – Nov 06, 2026 (`1793318400` to `1793923200`)
-- **Attendee Merkle Root**: `0x8cb9e2e36fe9067175bda04ac3c341bbd275bd315a2380a3aab07c152a60cfbc` (Road to Devcon verified attendee allowlist)
+GiftForm requires an open Sepolia round and an eligible address. Review includes the amount in test ETH, estimated network fee and total. Before requesting wallet confirmation, the app checks the network, account, contract, value and encoded contribution. Run node --experimental-strip-types --test contribution.test.mjs from this directory for the local checks.
 
----
+## Code map
 
-## 🧭 Multi-Page Sophisticated Architecture
+- `src/main.tsx` selects the visitor view or lazy-loaded wallet application.
+- `src/Dashboard.tsx` owns visitor navigation, loading and project details.
+- `src/Calculator.tsx` and `src/lib/projection.ts` handle hypothetical allocation.
+- `src/api/client.ts` maps the existing API and preserves wei precision.
+- `src/App.tsx` and `src/hooks/useWeb3Round.ts` keep the wallet workflows separate. The team can open `/?mode=live#results` directly. Hiding a navigation link provides no authorization.
+- `src/styles/round.css` defines the public layout. DM Sans and Newsreader are local fonts. Use Base UI for behavior that requires keyboard focus management.
 
-The application provides dedicated, feature-rich views accessible from the persistent top navigation and URL hash routes:
+## Local development
 
-1. **Overview / Landing Page (`/` or `#home`)**:
-   - Editorial Hero section with `THE QUADRATIC // *CROWDFUNDING* DECENTRALIZED COMMONS`
-   - Layered organic 3D fluid silk flow visual with floating `(Σ √c_i)²` formula pill
-   - Real-time Telemetry Bar (Matching Pool, countdown to Nov 6 close, verified backer count, total ETH inflow)
-   - Active Rounds 2x2 featured grid with live progress bars and quick contribute triggers
-   - "QUADRATIC MATCHING MULTIPLIER ACTIVE NOW" banner
-   - Collapsible mechanics FAQ explaining the 4:1 small backer advantage and Merkle trees
+Run `npm.cmd ci` in this directory for a clean install. Run `npm.cmd run dev` and use the printed local address, normally port 3000. The API defaults to http://127.0.0.1:3001. Run `npm.cmd run build` to update the presentation bundle. For frontend-only use, run `npm.cmd run preview -- --host 127.0.0.1 --port 4174` here. The root presentation launcher also starts the backend.
 
-2. **Explore & Donate Directory (`#rounds`)**:
-   - Complete directory of Indian developer communities, vernacular docs, and student chapters
-   - Search by name or description; category filter (`Vernacular Docs`, `Developer Education`, `Student Clubs`, `Regional Ecosystem`)
-   - Sorting by Most Backers (high QF signal), Highest Raised, or Registration Order
-
-3. **Verifiable Audit & Results Engine (`#results`)**:
-   - Implements Acceptance Criteria #6: "Build a results page that shows why each project received what it did, so anyone can verify the math"
-   - Transparent table detailing project payouts, backers, raw contributions, quadratic score, and allocated match
-   - Interactive **Breadth vs Whale Proof** comparator demonstrating how 200 small backers (0.01 ETH) defeat 1 whale (100 ETH) 4:1 in a 100 ETH pool
-   - Integrity checks confirming floor integer scaling and non-reentrancy
-   - One-click CSV export (`devcon-round-results.csv`)
-
-4. **Road to Devcon Attendee Pass & Merkle Verifier (`#eligibility`)**:
-   - Enter any Ethereum address to compute `keccak256(abi.encode(account))` and verify against root `0x8cb9...`
-   - Displays full `bytes32[]` proof array with one-click JSON copy
-   - Pre-populated test attendee selector (Arjun, Tamil/Kannada lead, Marathi series lead, Pune/Delhi attendees)
-
-5. **Project Lead Claim & Payout Portal (`#withdraw`)**:
-   - Dedicated portal for project creators (Marathi video series, Tamil/Kannada translators, etc.)
-   - Auto-validates connected wallet against registered project payout addresses
-   - Prevents double claims with single-claim checks-effects-interactions verification
-   - Unsigned calldata generator for Remix / Cast
-
-6. **Operator Management Console (`#operator`)**:
-   - Reserved for Arjun: displays real-time parameters from the Sepolia contract
-   - Administrative forms with unsigned calldata & wallet triggers: `fundPool()`, `registerProject()`, `setEligibilityRoot()`, `finalize()`
-
-7. **Progressive Disclosure Slide-out Quadratic Drawer**:
-   - Slide-out drawer with contribution chips (`0.01`, `0.05`, `0.1`, `0.5 ETH`)
-   - Live multiplier formula calculator showing user impact boost (`+X.Xx`) and estimated matching addition in real-time
-   - One-click Web3 wallet transaction dispatch or Remix calldata export
-
----
-
-## ⚡ Quickstart
-
-```bash
-cd frontend
-
-# 1. Install dependencies
-npm install
-
-# 2. Run local development server
-npm run dev
-
-# 3. Build for production (TypeScript check + Vite bundle)
-npm run build
-```
+Test at phone and desktop widths. Verify keyboard access, closed-round behavior, missing-data messaging and the distinction between indexed amounts and examples. Keep all public interactions free of animation.

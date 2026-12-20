@@ -6,6 +6,17 @@ Interactive OpenAPI documentation: `/docs`.
 All responses are JSON unless a CSV endpoint is used. Big integers are decimal
 strings (`"1000000000000000000"`). ETH-formatted values are display strings.
 
+## Public frontend integration
+
+The visitor page reads the existing endpoints below. No new API endpoint is required.
+
+| Request under /api/v1 | Visitor use |
+| --- | --- |
+| GET /rounds/:address | Check network and address, read the window and determine whether giving is open |
+| GET /rounds/:address/results | Read the indexed project names, financial totals, supporter counts and scores |
+
+Keep exact amounts as integer wei. The demo pool is small enough to disappear when rounded to six decimal places in ETH. Block heights and integrity diagnostics belong in team tooling. Use a plain-language retry state for unavailable data. Local examples should not call transaction or administration endpoints.
+
 ## Errors
 
 ```json

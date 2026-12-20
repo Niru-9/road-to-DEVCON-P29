@@ -1,0 +1,142 @@
+.community,.example.walletInfo,.poolHelp {
+  color-scheme:light;--ink:#21212c;--copy:#595a65;--rule:#dedee5;--accent:#5141bd;
+  color:var(--ink);background:#fff;font:400 16px/1.55 'DM Sans Variable',sans-serif;
+}
+.community {min-height:100dvh;display:flex;flex-direction:column;background:#f9f9f7}
+.community *,.walletInfo *,.poolHelp * {animation:none!important;transition:none!important}
+:is(.community,.walletInfo,.poolHelp) :focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+.appFrame {width:min(90%,1096px);margin-inline:auto}
+.community header {background:white;border-bottom:1px solid var(--rule)}
+.appHeader,.appHeader nav,.appLine,.walletButton,.category,.appAction,.community a,.historyRow,.presets,.walletGroup,.poolLabel,.roundInfo,.poolHelp a {display:flex;align-items:center;gap:8px}
+.appHeader,.appLine,.headingLine {justify-content:space-between}
+.appHeader {min-height:76px;gap:clamp(28px,5vw,76px)}
+.community .signature svg {color:var(--accent)}
+.appHeader nav {gap:32px;font-weight:550;color:var(--copy);font-size:15px;margin-right:auto}
+.appHeader nav a {padding:26px 0 23px;border-bottom:3px solid transparent}
+.appHeader nav [aria-current] {border-color:var(--accent);color:var(--accent)}
+.walletGroup {gap:22px;font-size:13px;color:var(--copy)}
+.walletButton,.appAction,.example.walletInfo .appAction {background:var(--ink);color:white;font-weight:600;border-radius:9px;padding:12px 19px;font-size:14px;justify-content:center;display:inline-flex}
+.walletButton:hover,.appAction:hover,.example.walletInfo .appAction:hover {background:var(--accent)}
+.community main {padding-block:clamp(36px,4vw,60px) 48px;flex:1}
+.headingLine {display:flex;align-items:center;gap:20px}
+.roundInfo {font-size:14px;color:var(--copy);gap:14px;margin-bottom:18px}
+.roundInfo span {font-weight:650}
+.roundInfo .open {display:flex;align-items:center;color:#17704c;gap:8px}
+.open:before {content:"";display:block;width:8px;height:8px;border-radius:50%;background:#22875a}
+.roundInfo time {border-left:1px solid #cccbd3;padding-left:14px;line-height:1}
+.community h1,.community h2,.pool strong,.example.walletInfo h2 {font:500 clamp(46px,5vw,68px)/1.02 var(--serif);letter-spacing:-.052em}
+.community h1:focus {outline:none}
+.community p {max-width:60ch;color:var(--copy);margin-top:10px;line-height:1.6}
+.headingLine p {font-size:17px;margin-top:6px}
+.pool {padding:5px 0 0 36px;border-left:1px solid var(--rule);min-width:222px}
+.poolLabel {font-size:15px;font-weight:550;color:var(--copy);margin-bottom:11px}
+.pool strong {display:block;font-size:43px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.pool strong span {font:550 17px 'DM Sans Variable',sans-serif;letter-spacing:0}
+.poolPosition {z-index:5}
+.poolHelp {width:min(330px,90vw);padding:22px;border-radius:12px;border:1px solid var(--rule);box-shadow:0 12px 40px #15132d1a;font-size:15px}
+.poolHelp h2 {font-weight:650;font-size:18px}
+.poolHelp p {margin:10px 0 14px;color:var(--copy)}
+.poolHelp a,.cardEnd a,.community .textLink,.walletInfo .textLink,.historyRow a,.txNote a,.listing small {font-weight:600;color:var(--accent)}
+.shelf,.detailLayout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:34px}
+.listing,.givingBox,.activity {background:white;border-radius:16px;border:1px solid var(--rule);overflow:hidden}
+.listing,.listingBody {display:flex;flex-direction:column}
+.listingBody {padding:24px 28px 22px;flex:1}
+.print,.detailCover {position:relative}
+.cover {width:100%;height:auto;display:block}
+.detailCover {border-radius:14px;overflow:hidden;margin-bottom:24px}
+.saveButton {position:absolute;top:15px;right:15px;background:white;color:var(--ink);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;box-shadow:0 1px 3px #18122a1a}
+.saveButton[aria-pressed=true],.saveButton:hover {color:var(--accent);background:#f6f5ff}
+.category {font-size:13px;font-weight:650;letter-spacing:.015em;color:var(--accent)}
+.video .category {color:#99440e}
+.community h2 {font-size:clamp(27px,2.45vw,35px);letter-spacing:-.038em;line-height:1.13}
+.listing h2 {margin-top:13px;font-size:clamp(26px,2.4vw,30px);text-wrap:balance}
+.detailLayout h1 {text-wrap:balance}
+.listing p {font-size:15px;margin:9px 0 23px}
+.listing small {margin-bottom:14px}
+.cardEnd {margin-top:auto;padding-top:18px;border-top:1px solid var(--rule);flex-wrap:wrap;font-size:14px;gap:14px}
+.raised {color:var(--copy);overflow-wrap:anywhere}
+.raised strong {font-weight:650;color:var(--ink)}
+.community footer {border-top:1px solid var(--rule);padding-block:24px;font-size:14px;color:var(--copy);flex-wrap:wrap;gap:16px}
+.community footer button {margin-left:auto}
+.community a:not(.appAction):hover,.poolLabel:hover,.textLink:hover,.community footer button:hover {color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.community .appHeader a:hover {text-decoration:none}
+.community button:disabled {opacity:.55;cursor:default}
+.returnLink,.textLink {width:fit-content;font-size:14px;color:var(--copy)}
+.detailLayout {margin-top:26px;grid-template-columns:minmax(0,1.3fr) minmax(324px,1fr);gap:0 6%;align-items:start}
+.detailLayout h1 {font-size:clamp(38px,3.6vw,52px);margin:16px 0 12px}
+.detailLayout .contributePanel {grid-column:2;grid-row:1/3}
+.closing {color:var(--copy);font-size:13px}
+.detailLayout dl {grid-column:1;display:grid;grid-template-columns:auto 1fr;gap:12px 26px;border-top:1px solid var(--rule);padding-top:20px;margin-top:24px;font-size:15px}
+.detailLayout dt,.historyRow span {color:var(--copy)}
+.givingBox,.activity {padding:clamp(22px,3vw,36px);overflow-wrap:anywhere}
+.givingBox h3,.givingBox form {margin-top:20px}
+.givingBox label,.givingBox p {font-size:15px}
+.givingBox input {display:block;border:1px solid #adaeba;border-radius:8px;padding:10px 14px;width:100%;margin-top:7px;font-size:22px}
+.presets {margin-top:12px}
+.presets button {flex:1;border-radius:7px;border:1px solid var(--rule);font-size:14px;padding:9px 2px}
+.presets [aria-pressed=true],.presets button:hover {background:#f1efff;border-color:var(--accent);color:var(--accent)}
+.appAction,.givingBox .walletButton {margin-top:22px;width:100%}
+.textLink {margin:16px 15px 0 0;display:inline-block}
+.giftTotal {font-size:26px;font-weight:550;display:block;margin-top:12px}
+.personal {max-width:840px;margin-inline:auto}
+.activity,.empty {margin-top:30px}
+.activity p {margin-bottom:20px}
+.historyRow {flex-wrap:wrap;gap:16px;padding-block:17px;border-bottom:1px solid var(--rule);font-size:15px}
+.historyRow>:first-child {margin-right:auto}
+.historyRow b {font-weight:550}
+.walletInfo [role=alert],.community [role=alert],.walletInfo .disconnect {color:#a43323}
+.walletInfo .disconnect {display:block}
+.walletAddress {font-family:monospace;font-size:14px;overflow-wrap:anywhere}
+.balanceLine,.txNote {display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;border-block:1px solid var(--rule);padding:18px 0;margin:22px 0;font-size:14px}
+.balanceLine strong,.txNote a {overflow-wrap:anywhere}
+.example.walletInfo h2 {font-size:36px}
+.example.walletInfo>button {float:none}
+.example.walletInfo>button:first-child {float:right}
+.walletInfo h3 {font-size:19px;font-weight:600}
+@media(max-width:950px){
+  .walletGroup span {display:none}
+  .listingBody {padding:21px}
+  .shelf {gap:18px}
+}
+@media(max-width:780px){
+  .appHeader {flex-wrap:wrap;gap:4px;padding-top:14px}
+  .appHeader nav {width:100%;order:3;justify-content:space-between;gap:8px;font-size:14px}
+  .appHeader nav a {padding:14px 0 11px}
+  .appHeader .signature {font-size:23px;gap:5px}
+  .walletButton {font-size:13px;padding:10px 12px}
+  .shelf,.detailLayout {grid-template-columns:1fr;gap:24px;margin-top:23px}
+  .headingLine {align-items:stretch;flex-direction:column;gap:16px}
+  .pool {padding:14px 0 0;border-left:none;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .pool strong {font-size:29px}
+  .pool strong span {font-size:14px}
+  .poolLabel {margin:0;font-size:14px}
+  .community p {font-size:15px}
+  .roundInfo {font-size:13px;margin-bottom:15px}
+  .detailLayout .contributePanel {grid-column:auto;grid-row:auto}
+  .detailLayout dl {margin-top:0;font-size:14px;gap:9px 17px}
+  .historyRow {gap:8px}
+  .historyRow>:first-child {width:100%}
+  .historyRow span {margin-right:auto}
+  .community main {padding-block:29px}
+  .community footer {font-size:13px}
+  .cardEnd {font-size:13px;gap:10px}
+  .saveButton {top:10px;right:10px}
+}
+
+.raised small {display:block;font-size:13px;margin:4px 0 0}
+.fundingSummary {margin-top:22px;font-size:14px;color:var(--copy);font-variant-numeric:tabular-nums}
+.fundingSummary div,.giftHeading {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:5px 0}
+.fundingSummary strong {font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.fundingSummary div:nth-child(3) {border-top:1px solid var(--rule);margin-top:8px;padding-top:12px;color:var(--ink)}
+.fundingSummary div:nth-child(3) strong {color:var(--accent)}
+.fundingSummary small {display:block;font-size:13px;margin-top:9px}
+.giftGroup {border-top:1px solid var(--rule);padding-block:22px}
+.giftHeading a {font:500 26px/1.15 var(--serif);letter-spacing:-.035em}
+.giftHeading strong {font-size:15px;font-weight:600;color:var(--accent)}
+.giftGroup .fundingSummary {margin-top:12px}
+.giftGroup .historyRow {border-bottom:0;padding:12px 0 0;gap:10px}
+.giftGroup time {color:var(--copy)}
+
+.feeCheck,.feePaid {color:var(--copy);font-size:13px;overflow-wrap:anywhere}
+.feePaid {width:100%}
+.feeCheck:hover {color:var(--accent);text-decoration:underline}

@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chorus · Round setup</title>
+<style>
+*{box-sizing:border-box}body{background:#faf9f4;color:#15392e;font:16px/1.55 system-ui;margin:5vh auto;padding:0 20px;max-width:720px;overflow-wrap:anywhere}
+header{display:flex;justify-content:space-between;align-items:center}b,h1{font:normal 44px Georgia;letter-spacing:-1.6px}b{font-size:30px}
+section{background:white;border:1px solid #d7ded6;border-radius:18px;padding:24px;margin:24px 0}
+button,a{color:#145743;font:inherit}button,.primary{background:#145743;color:white;border:0;border-radius:30px;padding:12px 22px;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.6}small,code{display:block;color:#50665f;font-size:14px}li{padding:8px 0}h2{margin:0;font-size:20px}#status{white-space:pre-line}
+</style>
+<header><b>Chorus</b> Ethereum Sepolia</header>
+<h1>Open a funding round</h1>
+<p>Seven days · 0.001 test ETH matching pool</p>
+<section><h2>Projects and payouts</h2><ol id="projects"></ol>
+<small>Deploy and fund the round in one transaction, then register each project separately. Your wallet and the three existing addresses are eligible to contribute. MetaMask shows gas for each approval.</small></section>
+<section><h2 id="title">Choose your operator account</h2>
+<p id="status" role="status">Use a MetaMask account with Sepolia test ETH. You’ll review each transaction before signing.</p>
+<button id="action">Connect MetaMask</button>
+<div id="receipts"></div></section>
+<script type="module">
+const projects=/*PROJECTS*/
+const el=id=>document.getElementById(id)
+for(const p of projects){
+  const li=document.createElement('li'),code=document.createElement('code')
+  li.textContent=p.name
+  code.textContent=p.payout
+  li.append(code)
+  el('projects').append(li)
+}
+const button=el('action'),status=el('status'),title=el('title')
+const provider=window.ethereum?.providers?.find(p=>p.isMetaMask)||window.ethereum
+const request=(method,params=[])=>provider.request({method,params})
+let account, next
+const key='chorus.sepolia.pending'
+async function refresh(){
+  next=null
+  title.textContent='Checking Sepolia'
+  status.textContent='Waiting for the latest round data. Submitted transactions need two confirmations.'
+  const hash=localStorage.getItem(key)
+  const res=await fetch('/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account,hash})})
+  const data=await res.json()
+  if(!res.ok){
+    if(data.error?.includes('reverted')) localStorage.removeItem(key)
+    throw Error(data.error||'Refresh the round.')
+  }
+  localStorage.removeItem(key)
+  el('receipts').replaceChildren()
+  for(const [i,h] of (data.hashes||[]).entries()){
+    const a=document.createElement('a')
+    a.href='https://sepolia.etherscan.io/tx/'+h
+    a.target='_blank'
+    a.rel='noopener'
+    a.textContent=['Deployment and pool','Wallet guides','Solidity lessons'][i]+' receipt'
+    el('receipts').append(document.createElement('br'),a)
+  }
+  if(data.app){
+    title.textContent='Both projects are registered'
+    status.textContent='Round '+data.address+'\nOpen the wallet guides, connect the same account and review a contribution of 0.0001 test ETH.'
+    const link=document.createElement('a')
+    link.className='primary'
+    link.href=data.app
+    link.textContent='Open wallet guides'
+    button.replaceWith(link)
+    return
+  }
+  const deploy=data.count===-1
+  title.textContent=deploy?'1 of 3 · Deploy and fund':(data.count+2)+' of 3 · Register project'
+  const detail=deploy?'0.001 test ETH · '+data.eligible+' eligible addresses':projects[data.count].name+'\nRound '+data.address+'\n0 test ETH plus gas'
+  status.textContent=detail+'\nOperator '+account+'\nCloses '+new Date(data.end*1000).toLocaleString()
+  button.textContent=deploy?'Deploy with 0.001 test ETH':'Register in MetaMask'
+  next=data.tx
+}
+button.onclick=async()=>{
+  button.disabled=true
+  try{
+    if(!provider?.isMetaMask) throw Error('Open this page in the browser with MetaMask enabled, then reload.')
+    if(!account){
+      ;[account]=await request('eth_requestAccounts')
+      if(await request('eth_chainId')!=='0xaa36a7') await request('wallet_switchEthereumChain',[{chainId:'0xaa36a7'}])
+    }
+    if(await request('eth_chainId')!=='0xaa36a7' || (await request('eth_accounts'))[0]?.toLowerCase()!==account.toLowerCase())
+      throw Error('Select Sepolia and the original account, then reload.')
+    if(next){
+      const tx=next
+      next=null
+      status.textContent='Review the request in MetaMask.'
+      const hash=await request('eth_sendTransaction',[{...tx,chainId:'0xaa36a7'}])
+      localStorage.setItem(key,hash)
+    }
+    await refresh()
+  }catch(e){
+    next=null
+    title.textContent='Setup paused'
+    status.textContent=e.message
+    button.textContent=account?'Check round again':'Connect MetaMask'
+  }finally{button.disabled=false}
+}
+</script></html>

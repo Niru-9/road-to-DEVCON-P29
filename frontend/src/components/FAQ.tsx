@@ -12,23 +12,23 @@ export const FAQ: React.FC = () => {
   const faqs: FAQItem[] = [
     {
       question: "What is Quadratic Funding & how does this round work?",
-      answer: "Quadratic Funding (QF) is an optimal public goods allocation mechanism where matching funds are distributed based on the number of contributors rather than just the raw capital given. In this contract, each project's score is computed onchain as the square of the sum of the square roots of each contributor's total: (Σ √c_i)². When the round ends, the sponsor matching pool is scaled to all projects proportionally using floor integer division."
+      answer: "Each project's score is computed on-chain as the square of the sum of the square roots of each contributor's total: (Σ √c_i)². After the round ends, the sponsor matching pool is allocated proportionally to those scores using floor integer arithmetic. The exact deployed contract and network are configured through VITE_* environment variables."
     },
     {
-      question: "How is my impact amplified? (Two Hundred Small Backers Beat One Whale)",
-      answer: "Because square roots compress large individual numbers and reward broad aggregation, many small contributions generate a vastly higher quadratic score than a single large whale check. For example: 200 people giving 0.01 ETH each (2 ETH total) score 4×10²⁰, while a whale giving 100 ETH scores only 1×10²⁰. In a 100 ETH pool, the 200 small contributors unlock 80 ETH, while the whale receives 20 ETH. Breadth wins 4:1."
+      question: "How is my impact amplified?",
+      answer: "Square roots compress large individual amounts and reward breadth: many small contributions can out-score a single large contribution. The results page shows the actual indexed contributors and scores for this round rather than a benchmark scenario."
     },
     {
-      question: "How does on-chain Merkle eligibility prevent Sybil attacks?",
-      answer: "In previous rounds, dishonest actors created dummy accounts to game the square root math. In this contract, Arjun restricts contributions to verified Road to Devcon attendees. Each contribution requires a valid Merkle proof against eligibilityRoot (0x8cb9...). Furthermore, multiple contributions from the same address are aggregated into a single contributorTotal, mathematically neutralizing transaction splitting."
+      question: "How does Merkle eligibility prevent Sybil attacks?",
+      answer: "Every contribution must include a Merkle proof that the contract validates against the published eligibility root. Multiple contributions from the same address are aggregated into one contributor total, so splitting a contribution into several transactions cannot inflate a score. Proofs are fetched from the configured backend, not generated from a built-in sample list."
     },
     {
-      question: "Are contracts deployed on Ethereum Sepolia?",
-      answer: "Yes. The QuadraticFundingRound contract is deployed and verified on Ethereum Sepolia testnet at 0x634740A6D3334e23c24B22F73C01e69431d8310F (Block 12024921). All scoring arithmetic uses OpenZeppelin Math.sqrt and Math.mulDiv, ensuring 512-bit intermediate precision and exact zero-loss accounting onchain."
+      question: "Where is the round deployed?",
+      answer: "The app reads its chain ID, RPC URL, contract address and deployment block from environment configuration. The contract's own startTime(), endTime() and finalized() values are surfaced by the backend; no fictional round window is hard-coded in the UI."
     },
     {
       question: "How do project leads claim their funds?",
-      answer: "Once the round reaches its endTime (Nov 06, 2026), anyone may permissionlessly trigger finalize(). Then, the registered payout address of each project calls withdraw(projectId) to receive their collected contributions plus their allocated matching pool share in a single non-reentrant transaction."
+      answer: "After the on-chain end time, anyone can call finalize(). Then only the registered payout address of each project can call withdraw(projectId) to receive contributions plus its allocated match. The withdrawal page reads the indexed payout address, finalized state and prior withdrawals from the backend before enabling the action."
     }
   ];
 
@@ -40,7 +40,7 @@ export const FAQ: React.FC = () => {
           <span>Mechanics & Specs</span>
         </div>
         <h2 className="text-3xl sm:text-4xl font-serif text-canvas tracking-tight">FREQUENTLY ASKED QUESTIONS</h2>
-        <p className="text-sm text-mist/70 mt-1">Everything you need to know about mathematical quadratic matching on Sepolia.</p>
+        <p className="text-sm text-mist/70 mt-1">How the configured round works and where its data comes from.</p>
       </div>
 
       <div className="space-y-3">

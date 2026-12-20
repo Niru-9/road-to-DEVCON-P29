@@ -1,9 +1,13 @@
 import { http, createConfig } from 'wagmi';
-import { baseSepolia } from 'wagmi/chains';
+import { CHAIN, CHAIN_ID, RPC_URL } from './contracts';
 
+/**
+ * Kept for callers that use wagmi utilities. The application itself talks to
+ * the injected wallet through viem so it does not require a provider wrapper.
+ */
 export const config = createConfig({
-  chains: [baseSepolia],
+  chains: [CHAIN],
   transports: {
-    [baseSepolia.id]: http('https://sepolia.base.org'),
+    [CHAIN_ID]: http(RPC_URL),
   },
 });

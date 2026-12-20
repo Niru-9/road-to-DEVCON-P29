@@ -1,29 +1,9 @@
 # Deployment records
 
-`sepolia.json` tracks the canonical deployment of `QuadraticFundingRound` on
-Sepolia. It starts as a placeholder because the operator deploys the flattened
-contract from Remix + MetaMask.
+[sepolia.json](sepolia.json) records the deployed Ethereum Sepolia contract, chain 11155111, at [0x634740A6D3334e23c24B22F73C01e69431d8310F](https://sepolia.etherscan.io/address/0x634740A6D3334e23c24B22F73C01e69431d8310F). Deployment began at block 12024921. The file captures configuration at a historical block. Its original status string does not track time.
 
-After deploying, replace the `null` values:
+The contribution window ran from 30 October to 6 November 2026 UTC. The December review found two projects, a 100,000 wei pool, zero direct contributions and an unfinalized round. The local demonstration reads the existing index. No new deployment is planned for the current frontend pass.
 
-| Field | Where to find it |
-| --- | --- |
-| `address` | Remix "Deployed Contracts" panel |
-| `deploymentBlock` | The block number of the deployment transaction |
-| `deploymentTx` | The deployment transaction hash |
-| `operator` | The MetaMask account used as `initialOwner` |
-| `constructor.startTime` / `endTime` | The timestamps passed to the constructor |
-| `constructor.initialMatchingPoolWei` | The `value` sent, in wei, as a decimal string |
-| `deployedAt` | ISO-8601 timestamp of deployment |
+Files prefixed with `local-` describe Anvil rehearsals. Their ports, process IDs and database paths are temporary. They do not establish Sepolia activity.
 
-Then copy the address and block into `backend/.env`:
-
-```dotenv
-ROUND_ADDRESS=0x...
-ROUND_START_BLOCK=1234567
-```
-
-Run `npm run round:add` (or start the indexer) to validate the address against
-the on-chain contract.
-
-Never put a private key, mnemonic, or authenticated RPC URL in this file.
+For a future deployment record the chain, address, deployment transaction and block, operator, constructor arguments, timestamps, project details and verification evidence. Preserve earlier evidence and keep all private keys, mnemonics and authenticated RPC URLs out of these records. See the [operator reference](../docs/REMIX_DEPLOY.md).

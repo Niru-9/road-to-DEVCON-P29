@@ -16,6 +16,7 @@ backend/dist/
 /data/
 /backend/data/
 !frontend/src/data/
+deployments/local-*.json
 *.db
 *.db-shm
 *.db-wal

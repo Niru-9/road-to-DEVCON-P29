@@ -32,9 +32,10 @@ export function createChainClient(options: ChainClientOptions): PublicClient {
 export async function readRoundConfig(
   client: PublicClient,
   address: Address,
+  blockNumber?: bigint,
 ): Promise<ChainRoundConfig> {
   const read = <T>(functionName: Parameters<typeof client.readContract>[0]['functionName']) =>
-    client.readContract({ address, abi: qfAbi, functionName } as never) as Promise<T>;
+    client.readContract({ address, abi: qfAbi, functionName, blockNumber } as never) as Promise<T>;
 
   const [
     operator,

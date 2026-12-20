@@ -1,10 +1,21 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
-import { App } from './App';
+import '@fontsource-variable/dm-sans/wght.css';
+import '@fontsource-variable/newsreader/wght.css';
+import '@fontsource-variable/newsreader/wght-italic.css';
 import './styles/globals.css';
+import './styles/round.css';
+import { Dashboard } from './Dashboard';
+
+const Contributor = lazy(() => import('./Contributor'));
+const WalletApp = lazy(() => import('./App'));
+const mode = new URLSearchParams(location.search).get('mode');
+const wallet = mode === 'live' || (!mode && import.meta.env.VITE_LOCAL_TEST_MODE === 'true');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Suspense fallback={<p role="status" className="p-8">Opening Chorus…</p>}>
+      {location.pathname.replace(/\/$/, '') === '/app' ? <Contributor /> : wallet ? <WalletApp /> : <Dashboard />}
+    </Suspense>
   </React.StrictMode>
 );

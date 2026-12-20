@@ -121,7 +121,7 @@ export class Indexer {
   }
 
   async syncRound(round: RoundRow): Promise<SyncRoundResult> {
-    const head = Number(await this.client.getBlockNumber());
+    const head = Number(await this.client.getBlockNumber({ cacheTime: 0 }));
     const target = head - this.options.confirmations;
 
     if (target < 0) {
@@ -196,7 +196,8 @@ export class Indexer {
         const refreshed = getRoundById(this.db, round.id);
         if (refreshed) {
           try {
-            await refreshRoundFromChain(this.db, this.client, refreshed);
+            // Compare event totals with the same confirmed block, even if the head moved.
+            await refreshRoundFromChain(this.db, this.client, refreshed, BigInt(batchTo));
           } catch (error) {
             this.logger.warn(
               { round: round.address, error: error instanceof Error ? error.message : String(error) },

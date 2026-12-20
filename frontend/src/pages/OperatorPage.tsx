@@ -1,359 +1,307 @@
 import React, { useState } from 'react';
-import { 
-  Shield, 
-  PlusCircle, 
-  Coins, 
-  GitBranch, 
-  CheckCircle2, 
-  Clock, 
-  Copy, 
+import {
+  Shield,
+  PlusCircle,
+  Coins,
+  GitBranch,
+  Copy,
   AlertTriangle,
-  Lock 
+  Lock,
+  CheckCircle2,
 } from 'lucide-react';
-import { RoundSummary, Project } from '../types';
-import { CONTRACT_ADDRESS, OPERATOR_ADDRESS } from '../config/contracts';
+import { encodeFunctionData, isAddress, isHex, parseEther, type Hex } from 'viem';
+import type { Project, RoundSummary } from '../types';
+import { QUADRATIC_FUNDING_ABI } from '../config/contracts';
+import { shortAddress, phaseLabel } from '../lib/format';
+
+interface OperatorConfig {
+  chainId: number;
+  networkName: string;
+  contractAddress: string;
+  operatorAddress: string;
+  apiUrl: string;
+  rpcUrl: string;
+  explorerUrl: string;
+}
 
 interface OperatorPageProps {
-  summary: RoundSummary;
+  summary: RoundSummary | null;
   projects: Project[];
+  config: OperatorConfig;
   walletAddress: string;
-  onSelectTestWallet: (address: string) => void;
+  correctNetwork: boolean;
+}
+
+type Action = 'fund' | 'register' | 'root' | 'finalize';
+
+interface CalldataPreview {
+  to: string;
+  data: string;
+  value: string;
+  chainId: number;
+  note: string;
+}
+
+function formatWindow(summary: RoundSummary | null): string {
+  if (!summary) return 'Loading from chain…';
+  const start = summary.startTimeIso ? new Date(summary.startTimeIso).toISOString() : 'not set';
+  const end = summary.endTimeIso ? new Date(summary.endTimeIso).toISOString() : 'not set';
+  return `${start} → ${end}`;
 }
 
 export const OperatorPage: React.FC<OperatorPageProps> = ({
   summary,
   projects,
+  config,
   walletAddress,
-  onSelectTestWallet
+  correctNetwork,
 }) => {
-  const [activeAction, setActiveAction] = useState<'fund' | 'register' | 'root' | 'finalize'>('fund');
-  
-  // Forms state
-  const [fundAmount, setFundAmount] = useState<string>('1.0');
-  const [newProjectName, setNewProjectName] = useState<string>('');
-  const [newProjectPayout, setNewProjectPayout] = useState<string>('');
-  const [newProjectURI, setNewProjectURI] = useState<string>('');
-  const [newRoot, setNewRoot] = useState<string>('');
-  const [copiedText, setCopiedText] = useState<string>('');
-  const [actionSuccess, setActionSuccess] = useState<string>('');
+  const [activeAction, setActiveAction] = useState<Action>('fund');
+  const [fundAmount, setFundAmount] = useState('1');
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectPayout, setNewProjectPayout] = useState('');
+  const [newProjectURI, setNewProjectURI] = useState('');
+  const [newRoot, setNewRoot] = useState('');
+  const [preview, setPreview] = useState<CalldataPreview | null>(null);
+  const [formError, setFormError] = useState('');
 
-  const isOperator = walletAddress.toLowerCase() === OPERATOR_ADDRESS.toLowerCase();
+  const ownerAddress = summary?.operator ?? config.operatorAddress;
+  const isOwner = Boolean(walletAddress && ownerAddress && walletAddress.toLowerCase() === ownerAddress.toLowerCase());
+  const canOperate = isOwner && correctNetwork;
 
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedText(label);
-    setTimeout(() => setCopiedText(''), 2000);
+  const buildPreview = (): CalldataPreview | null => {
+    setFormError('');
+    try {
+      switch (activeAction) {
+        case 'fund': {
+          let wei: bigint;
+          try {
+            wei = parseEther(fundAmount.trim());
+          } catch {
+            throw new Error('Enter a valid ETH amount for the matching pool.');
+          }
+          if (wei <= 0n) throw new Error('Funding amount must be greater than zero.');
+          return {
+            to: config.contractAddress,
+            data: encodeFunctionData({ abi: QUADRATIC_FUNDING_ABI, functionName: 'fundPool' }),
+            value: wei.toString(),
+            chainId: config.chainId,
+            note: `fundPool() callable by anyone before endTime. Value: ${wei.toString()} wei.`,
+          };
+        }
+        case 'register': {
+          if (!isAddress(newProjectPayout)) throw new Error('Enter a valid 20-byte payout address.');
+          if (!newProjectName.trim()) throw new Error('Enter a project name.');
+          return {
+            to: config.contractAddress,
+            data: encodeFunctionData({
+              abi: QUADRATIC_FUNDING_ABI,
+              functionName: 'registerProject',
+              args: [newProjectPayout, newProjectName.trim(), newProjectURI.trim()],
+            }),
+            value: '0',
+            chainId: config.chainId,
+            note: `registerProject() is owner-only. Next expected ID: #${projects.length}.`,
+          };
+        }
+        case 'root': {
+          if (!isHex(newRoot) || newRoot.length !== 66) throw new Error('Enter a 32-byte hex Merkle root (0x + 64 hex digits).');
+          return {
+            to: config.contractAddress,
+            data: encodeFunctionData({
+              abi: QUADRATIC_FUNDING_ABI,
+              functionName: 'setEligibilityRoot',
+              args: [newRoot as Hex],
+            }),
+            value: '0',
+            chainId: config.chainId,
+            note: 'setEligibilityRoot() is owner-only and must match the root imported into the indexer.',
+          };
+        }
+        case 'finalize': {
+          return {
+            to: config.contractAddress,
+            data: encodeFunctionData({ abi: QUADRATIC_FUNDING_ABI, functionName: 'finalize' }),
+            value: '0',
+            chainId: config.chainId,
+            note: 'finalize() is callable by anyone after endTime. Check the current phase first.',
+          };
+        }
+      }
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : String(error));
+      return null;
+    }
   };
 
-  const simulateSuccess = (message: string) => {
-    setActionSuccess(message);
-    setTimeout(() => setActionSuccess(''), 3000);
+  const copyPreview = async () => {
+    const next = buildPreview();
+    if (!next) return;
+    setPreview(next);
+    await navigator.clipboard.writeText(JSON.stringify(next, null, 2));
   };
+
+  const tabs: { id: Action; label: string; icon: React.ReactNode }[] = [
+    { id: 'fund', label: 'Fund Pool', icon: <Coins className="w-4 h-4" /> },
+    { id: 'register', label: 'Register Project', icon: <PlusCircle className="w-4 h-4" /> },
+    { id: 'root', label: 'Update Merkle Root', icon: <GitBranch className="w-4 h-4" /> },
+    { id: 'finalize', label: 'Finalize Round', icon: <Lock className="w-4 h-4" /> },
+  ];
 
   return (
     <div className="py-12 px-6 sm:px-10 max-w-7xl mx-auto space-y-10">
-      
-      {/* Header */}
       <div className="space-y-3">
         <div className="inline-flex items-center space-x-2 text-xs font-semibold text-pear bg-obsidian-card px-3.5 py-1 rounded-full border border-obsidian-border">
           <Shield className="w-3.5 h-3.5 text-pear" />
-          <span>Round Operator Management Console</span>
+          <span>Round Operator Reference</span>
         </div>
-        <h1 className="text-4xl sm:text-5xl font-serif text-canvas tracking-tight">
-          OPERATOR CONTROLS
-        </h1>
+        <h1 className="text-4xl sm:text-5xl font-serif text-canvas tracking-tight">OPERATOR CONTROLS</h1>
         <p className="text-mist/75 text-sm sm:text-base max-w-2xl leading-relaxed">
-          Administrative actions for Arjun: register grassroots projects, top up the sponsor matching pool, update the attendee Merkle root, and finalize the round after the deadline.
+          Live configuration and round state, with ABI-encoded calldata generated locally from the deployed contract interface. This console does not submit operator transactions; use the owner wallet against the encoded transaction shown below.
         </p>
       </div>
 
-      {/* Operator Role Verification */}
-      {!isOperator && (
-        <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-3 text-amber-300 text-xs">
-            <AlertTriangle className="w-5 h-5 shrink-0 text-amber-400" />
-            <span>
-              Connected wallet ({walletAddress ? walletAddress.slice(0, 6) + '...' + walletAddress.slice(-4) : 'None'}) is not the deployed round owner (<span className="font-mono">{OPERATOR_ADDRESS.slice(0, 6)}...{OPERATOR_ADDRESS.slice(-4)}</span>).
-            </span>
-          </div>
-          <button
-            onClick={() => onSelectTestWallet(OPERATOR_ADDRESS)}
-            className="px-4 py-2 rounded-xl bg-pear text-obsidian-deep font-bold text-xs shrink-0 shadow-sm"
-          >
-            Switch to Arjun (Operator)
-          </button>
+      <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+        <div className="flex items-center space-x-3 text-amber-300">
+          <AlertTriangle className="w-5 h-5 shrink-0 text-amber-400" />
+          <span>
+            {!walletAddress
+              ? 'No wallet connected. Operator transactions are disabled.'
+              : !correctNetwork
+                ? `Connected wallet is on the wrong network. Expected ${config.networkName} (${config.chainId}).`
+                : isOwner
+                  ? 'Owner wallet connected on the correct network. Transaction submission is still performed outside this console.'
+                  : `Connected wallet ${shortAddress(walletAddress)} is not the contract owner ${shortAddress(ownerAddress)}.`}
+          </span>
         </div>
-      )}
+      </div>
 
-      {/* Contract Parameter Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-obsidian-card border border-obsidian-border space-y-1">
           <span className="text-[10px] uppercase font-semibold text-mist/60 block">Contract Address</span>
-          <div className="font-mono text-xs text-canvas truncate">{CONTRACT_ADDRESS}</div>
+          <div className="font-mono text-xs text-canvas truncate" title={config.contractAddress}>{config.contractAddress}</div>
         </div>
-
         <div className="p-5 rounded-2xl bg-obsidian-card border border-obsidian-border space-y-1">
-          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Operator (Arjun)</span>
-          <div className="font-mono text-xs text-pear truncate">{OPERATOR_ADDRESS}</div>
+          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Contract Owner</span>
+          <div className="font-mono text-xs text-pear truncate" title={ownerAddress}>{ownerAddress || 'not available'}</div>
         </div>
-
         <div className="p-5 rounded-2xl bg-obsidian-card border border-obsidian-border space-y-1">
-          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Round Window</span>
-          <div className="text-xs text-canvas font-medium">Oct 30 – Nov 06, 2026</div>
+          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Round Window (UTC)</span>
+          <div className="text-[11px] font-mono text-canvas break-words">{formatWindow(summary)}</div>
         </div>
-
         <div className="p-5 rounded-2xl bg-obsidian-card border border-obsidian-border space-y-1">
-          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Onchain Pool Balance</span>
-          <div className="font-mono text-xs text-emerald-400 font-bold">{summary.matchingPoolWei.toString()} wei (additive)</div>
+          <span className="text-[10px] uppercase font-semibold text-mist/60 block">Phase & Pool</span>
+          <div className="text-xs text-canvas font-semibold">{phaseLabel(summary?.phase)} · {summary?.matchingPoolWei.toString() ?? '0'} wei</div>
+          <div className="text-[10px] text-mist/60 font-mono">{config.networkName} · chain {config.chainId}</div>
         </div>
       </div>
 
-      {/* Action Tabs and Interface */}
       <div className="bg-obsidian-card p-6 sm:p-8 rounded-3xl border border-obsidian-border space-y-6">
-        
-        {/* Sub-navigation */}
         <div className="flex flex-wrap gap-2 border-b border-obsidian-border pb-4">
-          <button
-            onClick={() => setActiveAction('fund')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all ${
-              activeAction === 'fund'
-                ? 'bg-pear text-obsidian-deep font-bold'
-                : 'bg-obsidian-surface text-mist hover:text-canvas'
-            }`}
-          >
-            <Coins className="w-4 h-4" />
-            <span>Fund Pool</span>
-          </button>
-
-          <button
-            onClick={() => setActiveAction('register')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all ${
-              activeAction === 'register'
-                ? 'bg-pear text-obsidian-deep font-bold'
-                : 'bg-obsidian-surface text-mist hover:text-canvas'
-            }`}
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Register Project</span>
-          </button>
-
-          <button
-            onClick={() => setActiveAction('root')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all ${
-              activeAction === 'root'
-                ? 'bg-pear text-obsidian-deep font-bold'
-                : 'bg-obsidian-surface text-mist hover:text-canvas'
-            }`}
-          >
-            <GitBranch className="w-4 h-4" />
-            <span>Update Merkle Root</span>
-          </button>
-
-          <button
-            onClick={() => setActiveAction('finalize')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all ${
-              activeAction === 'finalize'
-                ? 'bg-pear text-obsidian-deep font-bold'
-                : 'bg-obsidian-surface text-mist hover:text-canvas'
-            }`}
-          >
-            <Lock className="w-4 h-4" />
-            <span>Finalize Round</span>
-          </button>
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => { setActiveAction(item.id); setPreview(null); setFormError(''); }}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition-all ${
+                activeAction === item.id
+                  ? 'bg-pear text-obsidian-deep font-bold'
+                  : 'bg-obsidian-surface text-mist hover:text-canvas'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Action Success Banner */}
-        {actionSuccess && (
-          <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{actionSuccess}</span>
-          </div>
-        )}
-
-        {/* 1. Fund Pool */}
         {activeAction === 'fund' && (
           <div className="space-y-4 max-w-xl">
-            <div>
-              <h3 className="text-lg font-bold text-canvas">Top Up Sponsor Matching Pool</h3>
-              <p className="text-xs text-mist/75 mt-0.5">
-                <code className="text-pear">fundPool()</code> is additive and callable only before <code className="text-pear">endTime</code>.
-              </p>
-            </div>
-
+            <h3 className="text-lg font-bold text-canvas">Top Up Sponsor Matching Pool</h3>
+            <p className="text-xs text-mist/75">
+              <code className="text-pear">fundPool()</code> is payable and additive. The encoded transaction sends the exact wei value parsed from the amount below.
+            </p>
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-mist">Amount to Deposit (ETH)</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="0.1"
-                  value={fundAmount}
-                  onChange={(e) => setFundAmount(e.target.value)}
-                  className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-3 text-sm font-mono text-canvas outline-none focus:border-cornflower"
-                />
-                <span className="absolute right-4 top-3 text-xs text-mist/60 font-semibold">ETH</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                onClick={() => simulateSuccess(`Submitted fundPool() with ${fundAmount} ETH!`)}
-                className="flex-1 py-3 rounded-xl bg-pear hover:bg-pear-hover text-obsidian-deep font-bold text-xs uppercase tracking-wider transition-all"
-              >
-                Send fundPool() Transaction
-              </button>
-              <button
-                onClick={() => handleCopy(`// fundPool() with value ${fundAmount} ETH\n// Target: ${CONTRACT_ADDRESS}`, 'fund')}
-                className="px-5 py-3 rounded-xl border border-obsidian-border hover:bg-obsidian-surface text-mist text-xs font-semibold flex items-center justify-center gap-2"
-              >
-                <Copy className="w-3.5 h-3.5 text-cornflower" />
-                <span>{copiedText === 'fund' ? 'Copied!' : 'Copy Calldata'}</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 2. Register Project */}
-        {activeAction === 'register' && (
-          <div className="space-y-4 max-w-xl">
-            <div>
-              <h3 className="text-lg font-bold text-canvas">Register Grassroots Project</h3>
-              <p className="text-xs text-mist/75 mt-0.5">
-                Only the operator can register. Each project receives an incremental ID starting from 0.
-              </p>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-mist block mb-1">Project Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Malayalam Smart Contract Dev Camp"
-                  value={newProjectName}
-                  onChange={(e) => setNewProjectName(e.target.value)}
-                  className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 text-canvas outline-none focus:border-cornflower"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-mist block mb-1">Payout Address</label>
-                <input
-                  type="text"
-                  placeholder="0x..."
-                  value={newProjectPayout}
-                  onChange={(e) => setNewProjectPayout(e.target.value)}
-                  className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 font-mono text-canvas outline-none focus:border-cornflower"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-mist block mb-1">Metadata URI</label>
-                <input
-                  type="text"
-                  placeholder="ipfs://bafy... or '' ''"
-                  value={newProjectURI}
-                  onChange={(e) => setNewProjectURI(e.target.value)}
-                  className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 font-mono text-canvas outline-none focus:border-cornflower"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                onClick={() => simulateSuccess(`Project "${newProjectName || 'New Initiative'}" registered with ID #${projects.length}!`)}
-                className="flex-1 py-3 rounded-xl bg-pear hover:bg-pear-hover text-obsidian-deep font-bold text-xs uppercase tracking-wider transition-all"
-              >
-                Register Project Onchain
-              </button>
-              <button
-                onClick={() => handleCopy(`// registerProject("${newProjectPayout}", "${newProjectName}", "${newProjectURI}")`, 'reg')}
-                className="px-5 py-3 rounded-xl border border-obsidian-border hover:bg-obsidian-surface text-mist text-xs font-semibold flex items-center justify-center gap-2"
-              >
-                <Copy className="w-3.5 h-3.5 text-cornflower" />
-                <span>{copiedText === 'reg' ? 'Copied!' : 'Copy Calldata'}</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 3. Update Merkle Root */}
-        {activeAction === 'root' && (
-          <div className="space-y-4 max-w-xl">
-            <div>
-              <h3 className="text-lg font-bold text-canvas">Update Attendee Merkle Root</h3>
-              <p className="text-xs text-mist/75 mt-0.5">
-                Can be updated until round ends to onboard late-verified Road to Devcon attendees.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-mist">New bytes32 Merkle Root</label>
+              <label className="text-xs font-semibold text-mist">Amount (ETH)</label>
               <input
                 type="text"
-                placeholder="0x8cb9..."
-                value={newRoot}
-                onChange={(e) => setNewRoot(e.target.value)}
-                className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-3 font-mono text-xs text-canvas outline-none focus:border-cornflower"
+                inputMode="decimal"
+                value={fundAmount}
+                onChange={(e) => setFundAmount(e.target.value)}
+                className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-3 text-sm font-mono text-canvas outline-none focus:border-cornflower"
               />
             </div>
+          </div>
+        )}
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                onClick={() => simulateSuccess(`Updated eligibility root to ${newRoot.slice(0, 10)}...!`)}
-                className="flex-1 py-3 rounded-xl bg-pear hover:bg-pear-hover text-obsidian-deep font-bold text-xs uppercase tracking-wider transition-all"
-              >
-                Set Eligibility Root
-              </button>
-              <button
-                onClick={() => handleCopy(`// setEligibilityRoot("${newRoot}")`, 'root')}
-                className="px-5 py-3 rounded-xl border border-obsidian-border hover:bg-obsidian-surface text-mist text-xs font-semibold flex items-center justify-center gap-2"
-              >
-                <Copy className="w-3.5 h-3.5 text-cornflower" />
-                <span>{copiedText === 'root' ? 'Copied!' : 'Copy Calldata'}</span>
-              </button>
+        {activeAction === 'register' && (
+          <div className="space-y-4 max-w-xl">
+            <h3 className="text-lg font-bold text-canvas">Register Project</h3>
+            <p className="text-xs text-mist/75">Owner-only. Calldata is encoded from the deployed ABI; no project is registered until the owner submits the transaction.</p>
+            <div className="space-y-3 text-xs">
+              <input type="text" placeholder="Project name" value={newProjectName} onChange={(e) => setNewProjectName(e.target.value)} className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 text-canvas outline-none focus:border-cornflower" />
+              <input type="text" placeholder="Payout address (0x...)" value={newProjectPayout} onChange={(e) => setNewProjectPayout(e.target.value)} className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 font-mono text-canvas outline-none focus:border-cornflower" />
+              <input type="text" placeholder="Metadata URI" value={newProjectURI} onChange={(e) => setNewProjectURI(e.target.value)} className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-2.5 font-mono text-canvas outline-none focus:border-cornflower" />
             </div>
           </div>
         )}
 
-        {/* 4. Finalize Round */}
+        {activeAction === 'root' && (
+          <div className="space-y-4 max-w-xl">
+            <h3 className="text-lg font-bold text-canvas">Update Merkle Root</h3>
+            <p className="text-xs text-mist/75">Owner-only. The new root must also be imported into the indexer before proofs can be served.</p>
+            <input type="text" placeholder="0x + 64 hex digits" value={newRoot} onChange={(e) => setNewRoot(e.target.value)} className="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-4 py-3 font-mono text-xs text-canvas outline-none focus:border-cornflower" />
+          </div>
+        )}
+
         {activeAction === 'finalize' && (
           <div className="space-y-4 max-w-xl">
-            <div>
-              <h3 className="text-lg font-bold text-canvas">Finalize Quadratic Scores & Allocate Pool</h3>
-              <p className="text-xs text-mist/75 mt-0.5">
-                <code className="text-pear">finalize()</code> executes the integer quadratic formula and pool scaling for all registered projects.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-obsidian-surface border border-obsidian-border space-y-2 text-xs">
-              <div className="flex items-center space-x-2 text-amber-400 font-semibold">
-                <Clock className="w-4 h-4" />
-                <span>Round Window Lock: Closes Nov 06, 2026 (timestamp 1793923200)</span>
-              </div>
-              <p className="text-mist/70">
-                Calling <code className="text-pear">finalize()</code> before the deadline will revert with <code className="text-rose-400">RoundStillOpen()</code>. After the deadline, finalization is permissionless.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                onClick={() => simulateSuccess('finalize() executed! Scores and matches locked onchain.')}
-                className="flex-1 py-3 rounded-xl bg-pear hover:bg-pear-hover text-obsidian-deep font-bold text-xs uppercase tracking-wider transition-all"
-              >
-                Execute finalize()
-              </button>
-              <button
-                onClick={() => handleCopy(`// finalize()\n// Target: ${CONTRACT_ADDRESS}`, 'fin')}
-                className="px-5 py-3 rounded-xl border border-obsidian-border hover:bg-obsidian-surface text-mist text-xs font-semibold flex items-center justify-center gap-2"
-              >
-                <Copy className="w-3.5 h-3.5 text-cornflower" />
-                <span>{copiedText === 'fin' ? 'Copied!' : 'Copy Calldata'}</span>
-              </button>
-            </div>
+            <h3 className="text-lg font-bold text-canvas">Finalize Round</h3>
+            <p className="text-xs text-mist/75">
+              Callable after endTime. Current indexed phase: <span className="text-pear font-semibold">{phaseLabel(summary?.phase)}</span>. Finalization status: {summary?.finalized ? 'finalized' : 'not finalized'}.
+            </p>
           </div>
         )}
 
+        {canOperate && (
+          <div className="flex items-center gap-2 text-xs text-emerald-300">
+            <CheckCircle2 className="w-4 h-4" /> Owner wallet connected on {config.networkName}. Calldata below is ready to copy.
+          </div>
+        )}
+        {!canOperate && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>Transaction submission is disabled. Connect the contract owner wallet on {config.networkName} to act on-chain.</span>
+          </div>
+        )}
+        {formError && <p className="text-xs text-rose-300">{formError}</p>}
+
+        <button
+          onClick={copyPreview}
+          className="px-5 py-3 rounded-xl bg-pear text-obsidian-deep font-bold text-xs uppercase tracking-wider flex items-center gap-2"
+        >
+          <Copy className="w-4 h-4" />
+          <span>Encode & copy calldata</span>
+        </button>
+
+        {preview && (
+          <div className="p-4 rounded-xl bg-obsidian-surface border border-obsidian-border text-xs space-y-2">
+            <div className="font-bold text-canvas">Calldata copied</div>
+            <div className="font-mono text-mist/80 break-all">to: {preview.to}</div>
+            <div className="font-mono text-mist/80 break-all">value: {preview.value} wei</div>
+            <div className="font-mono text-mist/80 break-all">chainId: {preview.chainId}</div>
+            <div className="font-mono text-mist/60 break-all max-h-32 overflow-y-auto">data: {preview.data}</div>
+            <p className="text-amber-300">{preview.note}</p>
+            <p className="text-[10px] text-mist/50">No transaction has been submitted from this page.</p>
+          </div>
+        )}
       </div>
 
+      <div className="text-[11px] font-mono text-mist/60 space-y-1">
+        <div>API: {config.apiUrl}</div>
+        <div>RPC: {config.rpcUrl}</div>
+        {config.explorerUrl && <div>Explorer: {config.explorerUrl}</div>}
+        <div>Indexed projects: {projects.length}</div>
+      </div>
     </div>
   );
 };

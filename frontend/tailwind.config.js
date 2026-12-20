@@ -10,20 +10,20 @@ export default {
         canvas: "#FBFBF8",
         mist: "#DBE3E9",
         cornflower: {
-          DEFAULT: "#6AA6DA",
-          hover: "#5895C9",
+          DEFAULT: "#ffb581",
+          hover: "#ffc095",
           muted: "rgba(106, 166, 218, 0.15)"
         },
         pear: {
-          DEFAULT: "#E1E5AC",
-          hover: "#D2D69B",
+          DEFAULT: "#ffca9f",
+          hover: "#ffd3b7",
           muted: "rgba(225, 229, 172, 0.15)"
         },
         obsidian: {
-          DEFAULT: "#191C10",
-          deep: "#11130B",
-          surface: "#1F2314",
-          card: "#262B1A",
+          DEFAULT: "#151520",
+          deep: "#151716",
+          surface: "#282b27",
+          card: "#202320",
           border: "rgba(219, 227, 233, 0.08)",
           borderHover: "rgba(106, 166, 218, 0.35)"
         },
@@ -34,8 +34,8 @@ export default {
         }
       },
       fontFamily: {
-        serif: ['"Playfair Display"', 'Georgia', 'serif'],
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        serif: ['"Newsreader Variable"', 'Georgia', 'serif'],
+        sans: ['"DM Sans Variable"', 'Segoe UI', 'sans-serif'],
       },
       boxShadow: {
         'glow-cornflower': '0 0 30px -5px rgba(106, 166, 218, 0.25)',

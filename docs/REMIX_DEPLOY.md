@@ -1,5 +1,11 @@
 # Deploying from Remix + MetaMask
 
+## When to use this guide
+
+These are operator instructions for a future deployment. The current classroom walkthrough uses the [existing Sepolia round](../deployments/README.md), which closed on 6 November 2026. Skip all deployment and transaction steps for the public frontend review. Start with [the local demo guide](../DEMO.md).
+
+For a future round, choose new timestamps, confirm the chain and operator, and keep the old record as historical evidence. Do not reuse past dates from worked examples.
+
 The contract is already flattened into a single file so Remix needs no npm
 import resolution:
 
@@ -270,7 +276,7 @@ After `endTime`:
 
 ---
 
-## 8. Frontend handoff (later milestone)
+## 8. Wallet integration reference
 
 Everything a results page needs is already served:
 
@@ -280,5 +286,4 @@ Everything a results page needs is already served:
 - `POST /api/v1/rounds/:address/eligibility/proof` — wallet → proof
 - `POST /api/v1/rounds/:address/contribute/calldata` — wallet → transaction
 
-The frontend should submit the unsigned transaction with the connected wallet
-and then refresh results after the indexer observes the event.
+The separate wallet interface can submit a prepared transaction after wallet confirmation. The visitor walkthrough only reads the round and results. Its matching example requires no signature.

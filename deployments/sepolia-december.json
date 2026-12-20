@@ -1,0 +1,11 @@
+{
+  "chainId": 11155111,
+  "address": "0xa9aec52b9311ad29de94ae20ec76507d2046d6cd",
+  "deploymentBlock": 12375545,
+  "operator": "0x0d3477209913afFAF06CDe63Dd0F13f4C5728135",
+  "deploymentTx": "0x600067cec0e0c0f7e9574a999cfd3e4ec032f95ea4802209d7e4b730ec7c9d64",
+  "registrationTxs": [
+    "0x1344affb9832ae24397a6196e499791d5aa681cf696609a52aad6224a349ca77",
+    "0xa12b0ab20b98cca023e85cd4cd381897634afb3e7f69ffcc5616e029ea60b702"
+  ]
+}

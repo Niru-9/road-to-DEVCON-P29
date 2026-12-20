@@ -70,8 +70,9 @@ export async function refreshRoundFromChain(
   db: Db,
   client: PublicClient,
   round: RoundRow,
+  blockNumber?: bigint,
 ): Promise<RoundRow> {
-  const config = await readRoundConfig(client, round.address);
+  const config = await readRoundConfig(client, round.address, blockNumber);
   updateRound(db, round.id, {
     operator: config.operator,
     startTime: config.startTime,

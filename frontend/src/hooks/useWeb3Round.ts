@@ -1,293 +1,437 @@
-import { useState, useEffect, useCallback } from 'react';
-import { 
-  createPublicClient, 
-  http, 
-  encodeFunctionData, 
-  formatEther, 
-  parseEther 
-} from 'viem';
-import { sepolia } from 'viem/chains';
-import { 
-  CONTRACT_ADDRESS, 
-  OPERATOR_ADDRESS, 
-  QUADRATIC_FUNDING_ABI, 
-  ROUND_CONFIG, 
-  RPC_URLS 
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { estimateContribution, matchesReview, paidFee } from '../lib/contribution';
+import type { Address, Hash, Hex } from 'viem';
+import * as api from '../api/client';
+import {
+  API_URL,
+  CHAIN,
+  CHAIN_ID,
+  CONTRACT_ADDRESS,
+  DEPLOYMENT_BLOCK,
+  EXPLORER_URL,
+  NETWORK_NAME,
+  OPERATOR_ADDRESS,
+  RPC_URL,
 } from '../config/contracts';
-import { INITIAL_PROJECTS } from '../data/projectsData';
-import { Project, RoundSummary } from '../types';
-import { getMerkleProofForAddress } from '../utils/merkle';
+import type { LocalTestBridge, WalletContext, WalletMode } from '../lib/wallet';
+import {
+  connectWallet as connectInjectedWallet,
+  readProviderChainId,
+  switchNetwork as switchProviderNetwork,
+  walletAvailable,
+  watchWalletChanges,
+} from '../lib/wallet';
+import type {
+  ContributionRecord,
+  EligibilityProof,
+  Project,
+  ResultsData,
+  RoundSummary,
+  TransactionRequest,
+  VerifyData,
+} from '../types';
+
+export interface TxStatus {
+  status: 'idle' | 'submitting' | 'pending' | 'confirmed' | 'failed';
+  action?: string;
+  hash?: string;
+  error?: string;
+}
+
+export interface ActionResult {
+  success: boolean;
+  txHash?: string;
+  error?: string;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function waitForIndex<T>(
+  load: () => Promise<T>,
+  ready: (value: T) => boolean,
+  timeoutMs = 90_000,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      if (ready(await load())) return true;
+    } catch {
+      // API may be briefly unavailable while the indexer catches up.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+  }
+  return false;
+}
 
 export function useWeb3Round() {
-  const [walletConnected, setWalletConnected] = useState<boolean>(false);
+  const walletRef = useRef<WalletContext | null>(null);
+
+  const [walletConnected, setWalletConnected] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string>('');
-  const [chainId, setChainId] = useState<number | null>(null);
-  const [isSimulated, setIsSimulated] = useState<boolean>(false);
+  const [walletChainId, setWalletChainId] = useState<number | null>(null);
+  const [walletMode, setWalletMode] = useState<WalletMode | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [walletError, setWalletError] = useState('');
 
-  const [projects, setProjects] = useState<Project[]>(INITIAL_PROJECTS);
-  const [roundSummary, setRoundSummary] = useState<RoundSummary>({
-    address: CONTRACT_ADDRESS,
-    chainId: sepolia.id,
-    name: ROUND_CONFIG.name,
-    operator: OPERATOR_ADDRESS,
-    startTime: ROUND_CONFIG.startTime,
-    endTime: ROUND_CONFIG.endTime,
-    matchingPoolWei: 100000000000000000000n, // 100 ETH benchmark / real
-    matchingPoolEth: 100.0,
-    totalContributionsWei: 15500000000000000000n,
-    totalContributionsEth: 15.5,
-    totalScore: 500000000000000000000n,
-    totalMatchAllocatedWei: 100000000000000000000n,
-    totalVoters: 235,
-    finalized: false,
-    eligibilityRoot: ROUND_CONFIG.initialEligibilityRoot,
-    projectCount: INITIAL_PROJECTS.length
-  });
+  const [round, setRound] = useState<RoundSummary | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [contributions, setContributions] = useState<ContributionRecord[]>([]);
+  const [results, setResults] = useState<ResultsData | null>(null);
+  const [verify, setVerify] = useState<VerifyData | null>(null);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
 
-  const [isFetchingOnchain, setIsFetchingOnchain] = useState<boolean>(false);
-  const [txStatus, setTxStatus] = useState<{
-    pending: boolean;
-    txHash?: string;
-    error?: string;
-    successMessage?: string;
-  }>({ pending: false });
+  const [eligibility, setEligibility] = useState<EligibilityProof | null>(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const [eligibilityError, setEligibilityError] = useState('');
 
-  // Public client connected to Sepolia
-  const publicClient = createPublicClient({
-    chain: sepolia,
-    transport: http(RPC_URLS[0])
-  });
+  const [txStatus, setTxStatus] = useState<TxStatus>({ status: 'idle' });
 
-  // Fetch real onchain status from Sepolia
-  const refreshOnchainData = useCallback(async () => {
-    setIsFetchingOnchain(true);
+  const proofVersion = useRef(0);
+  const [balance,setBalance] = useState<{account:string; wei:bigint|null} | null>(null);
+  const [balanceVersion,setBalanceVersion] = useState(0);
+  const refreshBalance = useCallback(()=>setBalanceVersion(v=>v+1),[]);
+  const correctNetwork = walletConnected && walletChainId === CHAIN_ID;
+
+  useEffect(()=>{
+    const context=walletRef.current;
+    setBalance(null);
+    if(!context || !correctNetwork) return;
+    let current=true;
+    context.publicClient.getBalance({address:context.account}).then(
+      wei=>{if(current) setBalance({account:walletAddress,wei})},
+      ()=>{if(current) setBalance({account:walletAddress,wei:null})},
+    );
+    return ()=>{current=false};
+  },[walletAddress,correctNetwork,balanceVersion]);
+
+  const refreshVersion=useRef(0);
+  const refreshData = useCallback(async () => {
+    const version=++refreshVersion.current;
+    setDataLoading(true);
+    setDataError('');
     try {
-      const [
-        startTime,
-        endTime,
-        eligibilityRoot,
-        matchingPoolWei,
-        totalContributionsWei,
-        finalized,
-        projectCount
-      ] = await Promise.all([
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'startTime'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'endTime'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'eligibilityRoot'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'matchingPool'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'totalContributions'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'finalized'
-        }),
-        publicClient.readContract({
-          address: CONTRACT_ADDRESS,
-          abi: QUADRATIC_FUNDING_ABI,
-          functionName: 'projectCount'
-        })
+      const [roundData, resultsData, contributionRows] = await Promise.all([
+        api.fetchRound(),
+        api.fetchResults(),
+        api.fetchContributions(),
       ]);
-
-      setRoundSummary(prev => ({
-        ...prev,
-        startTime: Number(startTime),
-        endTime: Number(endTime),
-        eligibilityRoot: eligibilityRoot as string,
-        matchingPoolWei: matchingPoolWei,
-        // If onchain pool is 100000 wei (demo balance), keep benchmark display or exact
-        matchingPoolEth: matchingPoolWei > 1000000000000000n ? Number(formatEther(matchingPoolWei)) : 100.0,
-        totalContributionsWei: totalContributionsWei,
-        finalized: Boolean(finalized),
-        projectCount: Number(projectCount)
-      }));
-    } catch {
-      // Fallback gracefully to configured state if public RPC is rate-limited
-      console.warn('Sepolia RPC request used default round values');
+      if(version!==refreshVersion.current) return;
+      if ([roundData, resultsData.round].some(r => r.chainId !== CHAIN_ID || r.address.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase())) {
+        throw new Error('The selected round does not match this network.');
+      }
+      // The /results payload recomputes from raw events and includes the
+      // authoritative unique-contributor count, so prefer it for the summary.
+      setRound({...roundData, uniqueContributors: resultsData.round.uniqueContributors});
+      setResults(resultsData);
+      setVerify({round:roundData.address, finalized:roundData.finalized, phase:roundData.phase,
+        totalScoreWei:resultsData.round.totalScore.toString(), totalMatchAllocatedWei:resultsData.round.totalMatchAllocatedWei.toString(),
+        matchingPoolWei:resultsData.round.matchingPoolWei.toString(), integrity:resultsData.integrity, formula:resultsData.formula});
+      setContributions(contributionRows);
+      setProjects(resultsData.projects);
+    } catch (error) {
+      if(version===refreshVersion.current) setDataError(errorMessage(error));
     } finally {
-      setIsFetchingOnchain(false);
+      if(version===refreshVersion.current) setDataLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refreshOnchainData();
-  }, [refreshOnchainData]);
+    void refreshData();
+    const onVisible=()=>{if(!document.hidden) void refreshData()};
+    document.addEventListener('visibilitychange',onVisible);
+    return ()=>document.removeEventListener('visibilitychange',onVisible);
+  }, [refreshData]);
 
-  // Connect Browser Wallet
-  const connectWallet = async () => {
-    if (typeof window !== 'undefined' && (window as any).ethereum) {
-      try {
-        const accounts = await (window as any).ethereum.request({
-          method: 'eth_requestAccounts'
-        });
-        if (accounts && accounts.length > 0) {
-          setWalletAddress(accounts[0]);
-          setWalletConnected(true);
-          setIsSimulated(false);
-
-          // Get network
-          const currentChainHex = await (window as any).ethereum.request({ method: 'eth_chainId' });
-          const currentChainId = parseInt(currentChainHex, 16);
-          setChainId(currentChainId);
-
-          // Switch to Sepolia if needed
-          if (currentChainId !== sepolia.id) {
-            try {
-              await (window as any).ethereum.request({
-                method: 'wallet_switchEthereumChain',
-                params: [{ chainId: '0xaa36a7' }]
-              });
-              setChainId(sepolia.id);
-            } catch (switchErr) {
-              console.warn('Network switch declined or failed:', switchErr);
-            }
-          }
-        }
-      } catch (err: any) {
-        console.error('User rejected wallet connection:', err);
-      }
-    } else {
-      // No browser wallet installed: enable interactive simulation mode
-      toggleSimulatedWallet();
-    }
-  };
-
-  const disconnectWallet = () => {
-    setWalletConnected(false);
-    setWalletAddress('');
-    setIsSimulated(false);
-  };
-
-  const toggleSimulatedWallet = (customAddress?: string) => {
-    const addr = customAddress || '0x0d3477209913afFAF06CDe63Dd0F13f4C5728135'; // Arjun's address default
-    setWalletAddress(addr);
-    setWalletConnected(true);
-    setIsSimulated(true);
-    setChainId(sepolia.id);
-  };
-
-  // Contribute Function (Supports real Web3 wallet dispatch & local fallback)
-  const contributeToProject = async (projectId: number, amountEth: number) => {
-    setTxStatus({ pending: true });
-    try {
-      const activeAddress = walletAddress || '0x0d3477209913afFAF06CDe63Dd0F13f4C5728135';
-      const proofResult = getMerkleProofForAddress(activeAddress, true);
-      const proof = proofResult.proof;
-
-      const calldata = encodeFunctionData({
-        abi: QUADRATIC_FUNDING_ABI,
-        functionName: 'contribute',
-        args: [BigInt(projectId), proof]
-      });
-
-      let txHash = '0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-
-      if (walletConnected && !isSimulated && typeof window !== 'undefined' && (window as any).ethereum) {
-        try {
-          txHash = await (window as any).ethereum.request({
-            method: 'eth_sendTransaction',
-            params: [{
-              from: walletAddress,
-              to: CONTRACT_ADDRESS,
-              value: parseEther(amountEth.toString()).toString(16),
-              data: calldata
-            }]
-          });
-        } catch (walletErr: any) {
-          throw new Error(walletErr.message || 'Transaction rejected in wallet');
-        }
-      }
-
-      // Update state locally
-      setProjects(prev => prev.map(p => {
-        if (p.id === projectId) {
-          const newRaised = Number((p.contributionsEth + amountEth).toFixed(3));
-          const newContribs = [...p.contributions, amountEth];
-          return {
-            ...p,
-            contributionsEth: newRaised,
-            contributorCount: p.contributorCount + 1,
-            contributions: newContribs
-          };
-        }
-        return p;
-      }));
-
-      setRoundSummary(prev => ({
-        ...prev,
-        totalContributionsEth: Number((prev.totalContributionsEth + amountEth).toFixed(3)),
-        totalVoters: prev.totalVoters + 1
-      }));
-
-      setTxStatus({
-        pending: false,
-        txHash,
-        successMessage: `Successfully contributed ${amountEth} ETH to Project #${projectId}!`
-      });
-
-      return { success: true, txHash, calldata };
-    } catch (err: any) {
-      setTxStatus({
-        pending: false,
-        error: err.message || 'Transaction failed'
-      });
-      return { success: false, error: err.message };
-    }
-  };
-
-  // Build unsigned calldata for any contract call (for Remix / Cast / Script)
-  const getUnsignedCalldata = (functionName: string, args: any[], valueEth: string = '0') => {
-    try {
-      const data = encodeFunctionData({
-        abi: QUADRATIC_FUNDING_ABI,
-        functionName: functionName as any,
-        args: args as any
-      });
-      return {
-        to: CONTRACT_ADDRESS,
-        data,
-        value: parseEther(valueEth).toString(),
-        chainId: sepolia.id
-      };
-    } catch (err) {
-      console.error('Error generating calldata:', err);
+  const checkEligibility = useCallback(async (address?: string): Promise<EligibilityProof | null> => {
+    const version = ++proofVersion.current;
+    setEligibility(null);
+    const target = address ?? walletRef.current?.account;
+    if (!target) {
+      setEligibility(null);
+      setEligibilityError('Connect a wallet to check eligibility.');
       return null;
     }
-  };
+    setEligibilityLoading(true);
+    setEligibilityError('');
+    try {
+      const proof = await api.postEligibilityProof(target);
+      if(version!==proofVersion.current) return null;
+      setEligibility(proof);
+      return proof;
+    } catch (error) {
+      if(version!==proofVersion.current) return null;
+      setEligibility(null);
+      setEligibilityError(errorMessage(error));
+      return null;
+    } finally {
+      if(version===proofVersion.current) setEligibilityLoading(false);
+    }
+  }, []);
+
+  const handleConnect = useCallback(async () => {
+    setConnecting(true);
+    setWalletError('');
+    try {
+      const context = await connectInjectedWallet();
+      walletRef.current = context;
+      setWalletAddress(context.account);
+      setWalletConnected(true);
+      setWalletMode(context.mode);
+      const chainId = await readProviderChainId();
+      setWalletChainId(chainId);
+      if(chainId===CHAIN_ID) void checkEligibility(context.account);
+    } catch (error) {
+      walletRef.current = null;
+      setWalletConnected(false);
+      setWalletAddress('');
+      setWalletError(errorMessage(error));
+    } finally {
+      setConnecting(false);
+    }
+  }, [checkEligibility]);
+
+  const handleDisconnect = useCallback(() => {
+    proofVersion.current++;
+    setEligibilityLoading(false);
+    setEligibilityError('');
+    walletRef.current = null;
+    setWalletConnected(false);
+    setWalletAddress('');
+    setWalletChainId(null);
+    setWalletMode(null);
+    setEligibility(null);
+    setWalletError('');
+    setTxStatus({ status: 'idle' });
+  }, []);
+
+  const handleSwitchNetwork = useCallback(async () => {
+    setWalletError('');
+    try {
+      await switchProviderNetwork();
+      setWalletChainId(await readProviderChainId());
+      if (walletRef.current) await checkEligibility(walletRef.current.account);
+    } catch (error) {
+      setWalletError(errorMessage(error));
+    }
+  }, [checkEligibility]);
+
+  useEffect(() => {
+    return watchWalletChanges({
+      onAccountsChanged: (accounts) => {
+        if (!walletRef.current) return;
+        if (!accounts.length) {
+          handleDisconnect();
+          return;
+        }
+        const account = accounts[0];
+        setTxStatus({status:'idle'});
+        setWalletAddress(account);
+        setWalletConnected(true);
+        if (walletRef.current) walletRef.current = { ...walletRef.current, account };
+        void checkEligibility(account);
+      },
+      onChainChanged: (chainIdHex) => {
+        setWalletChainId(Number.parseInt(chainIdHex, 16));
+        if (walletRef.current && Number.parseInt(chainIdHex,16)===CHAIN_ID) void checkEligibility(walletRef.current.account);
+      },
+    }) ?? undefined;
+  }, [checkEligibility, handleDisconnect]);
+
+  const submitTransaction = useCallback(
+    async (transaction: TransactionRequest, action: string): Promise<ActionResult> => {
+      const context = walletRef.current;
+      if (!context) return { success: false, error: 'Connect a wallet before submitting a transaction.' };
+      if (Number(transaction.chainId) !== CHAIN_ID) {
+        return { success: false, error: `Transaction targets chain ${transaction.chainId}; this app is configured for ${CHAIN_ID}.` };
+      }
+      setTxStatus({ status: 'submitting', action });
+      let hash: Hash;
+      try {
+        hash = await context.walletClient.sendTransaction({
+          account: context.account,
+          to: transaction.to as Address,
+          data: transaction.data as Hex,
+          value: BigInt(transaction.value),
+          chain: CHAIN,
+        });
+      } catch (error) {
+        const message = errorMessage(error);
+        setTxStatus({ status: 'failed', action, error: message });
+        return { success: false, error: message };
+      }
+
+      // A hash means "submitted", not "confirmed". Keep the pending state until
+      // a receipt with success status is returned by the chain.
+      setTxStatus({ status: 'pending', action, hash });
+      try {
+        const receipt = await context.publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 });
+        if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.');
+        hash=receipt.transactionHash;
+        setTxStatus({ status: 'confirmed', action, hash });
+        refreshBalance();
+        return { success: true, txHash: hash };
+      } catch (error) {
+        const message = errorMessage(error);
+        setTxStatus({ status: 'failed', action, hash, error: message });
+        return { success: false, txHash: hash, error: message };
+      }
+    },
+    [refreshBalance],
+  );
+
+  const readReceiptFee = useCallback(async (hash:string)=>{
+    const context=walletRef.current;
+    if(!context || await readProviderChainId()!==CHAIN_ID) return null;
+    const receipt=await context.publicClient.getTransactionReceipt({hash:hash as Hash});
+    if(walletRef.current!==context || await readProviderChainId()!==CHAIN_ID) return null;
+    return paidFee(receipt,context.account,CONTRACT_ADDRESS);
+  },[]);
+
+  const quoteContribution = useCallback(async (projectId:number,amountWei:bigint)=>{
+    const context=walletRef.current;
+    if(!context || !eligibility?.eligible || !eligibility.rootMatchesOnchain ||
+       eligibility.address.toLowerCase()!==context.account.toLowerCase() ||
+       await readProviderChainId()!==CHAIN_ID || amountWei<=0n) {
+      throw new Error('Reconnect an eligible wallet on the selected network.');
+    }
+    const quote = await estimateContribution(context.publicClient, context.account,
+      CONTRACT_ADDRESS, projectId, eligibility.proof as Hex[], amountWei);
+    if (await readProviderChainId() !== CHAIN_ID || walletRef.current !== context) {
+      throw new Error('Wallet changed. Review again.');
+    }
+    return quote;
+  },[eligibility]);
+
+  const contributeToProject = useCallback(
+    async (projectId: number, amountWei: bigint): Promise<ActionResult> => {
+      if (!walletConnected) return { success: false, error: 'Connect a wallet to contribute.' };
+      if (!correctNetwork) return { success: false, error: `Switch your wallet to ${NETWORK_NAME} (${CHAIN_ID}) first.` };
+      const phase = results?.round.phase ?? round?.phase;
+      if (phase !== 'open') {
+        return { success: false, error: `Contributions are only accepted while the round is open (current state: ${phase ?? 'unknown'}).` };
+      }
+      if (!eligibility?.eligible || !eligibility.rootMatchesOnchain) {
+        return { success: false, error: 'Your wallet is not eligible for this round, or the eligibility root is not published on-chain.' };
+      }
+      if (amountWei <= 0n) return { success: false, error: 'Contribution amount must be greater than zero.' };
+
+      if (eligibility.address.toLowerCase() !== walletAddress.toLowerCase()) return { success: false, error: 'Check eligibility for this wallet.' };
+      setTxStatus({ status: 'submitting', action: `contribute to project ${projectId}` });
+      try {
+        const [prepared, quote] = await Promise.all([
+          api.postContributeCalldata(walletAddress, projectId, amountWei),
+          quoteContribution(projectId,amountWei),
+        ]);
+        if (!prepared.eligible || !prepared.transaction) {
+          const detail = prepared.warnings.join(' ');
+          throw new Error(detail || 'The indexer could not build a contribution transaction for this wallet.');
+        }
+        if (await readProviderChainId() !== CHAIN_ID ||
+            walletRef.current?.account.toLowerCase() !== walletAddress.toLowerCase() ||
+            !matchesReview(prepared.transaction, { address: CONTRACT_ADDRESS, chainId: CHAIN_ID,
+              account: walletAddress, amount: amountWei, data: quote.data })) {
+          throw new Error('The wallet, recipient or amount changed. Review your gift again.');
+        }
+        const submitted = await submitTransaction(prepared.transaction, `contribute to project ${projectId}`);
+        if (!submitted.success) return submitted;
+        void refreshData();
+        void waitForIndex(api.fetchContributions, rows=>rows.some(row=>row.txHash.toLowerCase()===submitted.txHash?.toLowerCase())).then(refreshData);
+        return submitted;
+      } catch (error) {
+        const message = errorMessage(error);
+        setTxStatus({ status: 'failed', action: `contribute to project ${projectId}`, error: message });
+        return { success: false, error: message };
+      }
+    },
+    [quoteContribution, correctNetwork, eligibility, refreshData, results, round, submitTransaction, walletAddress, walletConnected],
+  );
+
+  const withdrawProject = useCallback(
+    async (projectId: number): Promise<ActionResult> => {
+      if (!walletConnected) return { success: false, error: 'Connect the registered payout wallet to withdraw.' };
+      if (!correctNetwork) return { success: false, error: `Switch your wallet to ${NETWORK_NAME} (${CHAIN_ID}) first.` };
+      if (!results?.round.finalized) return { success: false, error: 'Withdrawals unlock only after the round is finalized.' };
+      const project = projects.find((candidate) => candidate.id === projectId);
+      if (!project) return { success: false, error: `Project ${projectId} is not registered in this round.` };
+      if (project.withdrawn) return { success: false, error: 'This project has already withdrawn its payout.' };
+      if (walletAddress.toLowerCase() !== project.payout.toLowerCase()) {
+        return { success: false, error: `Only the registered payout address ${project.payout} can withdraw.` };
+      }
+
+      setTxStatus({ status: 'submitting', action: `withdraw project ${projectId}` });
+      try {
+        const detail = await api.fetchProjectDetail(projectId);
+        if (!detail.withdrawTransaction) {
+          throw new Error('The indexer reports no withdrawable payout for this project.');
+        }
+        const submitted = await submitTransaction(detail.withdrawTransaction, `withdraw project ${projectId}`);
+        if (!submitted.success) return submitted;
+        await waitForIndex(
+          async () => (await api.fetchResults()).projects.find((candidate) => candidate.id === projectId)?.withdrawn ?? false,
+          (withdrawn) => withdrawn === true,
+        );
+        await refreshData();
+        return submitted;
+      } catch (error) {
+        const message = errorMessage(error);
+        setTxStatus({ status: 'failed', action: `withdraw project ${projectId}`, error: message });
+        return { success: false, error: message };
+      }
+    },
+    [correctNetwork, projects, refreshData, results, submitTransaction, walletAddress, walletConnected],
+  );
 
   return {
+    // Configuration (all environment-driven; no sample values)
+    config: {
+      chainId: CHAIN_ID,
+      networkName: NETWORK_NAME,
+      contractAddress: CONTRACT_ADDRESS,
+      operatorAddress: OPERATOR_ADDRESS,
+      deploymentBlock: DEPLOYMENT_BLOCK,
+      apiUrl: API_URL,
+      rpcUrl: RPC_URL,
+      explorerUrl: EXPLORER_URL,
+    },
+    // Data
+    round,
+    projects,
+    contributions,
+    results,
+    verify,
+    dataLoading,
+    dataError,
+    refreshData,
+    // Wallet
     walletConnected,
     walletAddress,
-    chainId,
-    isSimulated,
-    projects,
-    roundSummary,
-    isFetchingOnchain,
+    walletChainId,
+    walletMode,
+    correctNetwork,
+    connecting,
+    walletError,
+    balance:balance?.account===walletAddress?balance.wei:undefined,
+    refreshBalance,
+    quoteContribution,
+    readReceiptFee,
+    walletAvailable: walletAvailable(),
+    connectWallet: handleConnect,
+    disconnectWallet: handleDisconnect,
+    switchNetwork: handleSwitchNetwork,
+    // Eligibility
+    eligibility,
+    eligibilityLoading,
+    eligibilityError,
+    checkEligibility,
+    // Transactions
     txStatus,
-    connectWallet,
-    disconnectWallet,
-    toggleSimulatedWallet,
     contributeToProject,
-    getUnsignedCalldata,
-    refreshOnchainData
+    withdrawProject,
   };
 }
+
+export type Web3Round = ReturnType<typeof useWeb3Round>;
+export type { LocalTestBridge };

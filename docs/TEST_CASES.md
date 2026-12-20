@@ -27,6 +27,21 @@ remapping is declared in `foundry.toml`.
 
 ---
 
+## Public frontend acceptance checks
+
+These additional presentation checks are outside the original scoring rubric. Record actual outcomes in [the action log](../action.md).
+
+| Action | Expected outcome |
+| --- | --- |
+| Open the public route without a wallet | The reader can explain the education projects, the funding problem and the role of the sponsor |
+| Inspect the registered projects | Two names correspond to the API. The completed window offers no active donation prompt |
+| Read the equal-funding example | One gift of 100 versus four of 25 yields 20% and 80% of a hypothetical two-project pool |
+| Navigate by keyboard and at phone width | All actions are reachable, text fits, and no motion or pointer tracking is needed |
+| Inspect public navigation | No block height, contract diagnostics, operator entry, event title or CSV control |
+| Load with the API unavailable | Explanatory content remains available. Retry is visible and no registrations are invented |
+
+The [delivery log](../action.md) records the frontend-only browser checks. The backend remained stopped during this pass.
+
 ## 1. Match uses the square of summed square roots — 15 points
 
 **Contract**
@@ -273,3 +288,7 @@ The backend suite additionally covers:
 - integrity failures for orphan contributions and corrupted matches,
 - admin authentication, validation errors, 404s, CSV downloads, and calldata
   decoding.
+
+## December contribution regression
+
+Run `node backend/scripts/rehearse-session.mjs` from the repository root after building. It starts a disposable Anvil round and renders My giving from the indexed API. Verify account isolation, the receipt link, the indexing notice, and a provisional 0.001 match on a single 0.0001 test ETH gift. The live [Sepolia receipt](https://sepolia.etherscan.io/tx/0x952b9fbc27235be90bfa6ea51bd7a99ae1ce8f4b3e9eb7bfbb930921c84b59ab) provides a separate regression case for gas accounting. Multiply 588982 gas by 1500020032 wei per gas. The fee is excluded from direct gifts and the matching calculation.

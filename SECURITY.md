@@ -3,6 +3,12 @@
 This is an MVP and **has not been audited**. Read this before putting real funds
 in the matching pool.
 
+## Local classroom demonstration
+
+Use Sepolia test ETH only. Reading the public explanation, inspecting projects and comparing hypothetical outcomes require no wallet approval. The matching exercise must never ask for a seed phrase, signature or transfer. Treat requests to sign during this walkthrough as unexpected.
+
+The launcher binds services to loopback. The separate wallet routes remain directly accessible. Do not rely on hiding controls to protect administrative functions. Keep privileged configuration out of frontend environment variables and keep participant lists out of screenshots and reports.
+
 ## Trust model
 
 | Actor | Trusted for | Not trusted for |
