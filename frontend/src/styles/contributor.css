@@ -268,3 +268,7 @@
 .openTotals progress {display:block;accent-color:var(--accent);width:100%;margin:8px 0}
 .openBoard [role=status]:not(:empty) {margin-block:18px;color:var(--accent)}
 @media(max-width:700px){.openBoard .headingLine{flex-direction:column;align-items:flex-start}.boardLinks{font-size:14px;gap:12px}}
+.discoverBoard {padding-bottom:24px;margin-bottom:40px;border-bottom:1px solid var(--rule)}
+.discoverBoard .listingBody p {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.openBoard details {margin:16px 0;color:var(--copy)}
+.openBoard summary {cursor:pointer;color:var(--accent)}

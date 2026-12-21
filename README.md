@@ -66,10 +66,12 @@ npm.cmd start
 ```
 
 1. Open [Community projects](http://127.0.0.1:4182/app#community) in a browser with MetaMask. Unlock it, select your own account and connect to Ethereum Sepolia. You need Sepolia test ETH for gas. Browsing is free.
-2. Select **Create project**. Enter a public name, description, target and duration. The connected wallet receives the funds. Check the payout address carefully. The text cannot be edited or deleted once published.
-3. Only if **Set up directory in wallet** appears, the shared contract needs deployment. Any wallet can do this once for everyone. Review the gas in MetaMask. The deployer gets no special permissions. If a friend already deployed it, refresh before signing.
-4. Select **Review project**, then **Publish in wallet**. After confirmation, open **My projects**. Share the project number from the URL, for example `#entry-1`. Friends on the same local port can use the same URL after starting their own copy.
+2. Select **Create project**. Enter a public name, description, target and duration. The connected wallet receives the funds. Check the payout address carefully. The original text stays public even after edits.
+3. Select **Review project** and verify the details. Review is free. The directory is already deployed on Sepolia.
+4. Select **Publish in wallet** and approve one transaction. Chorus opens the confirmed project. It also appears on **Discover** and under **My projects**. Share the project number from the URL, for example `#entry-1`. Friends on the same local port can use the same URL after starting their own copy.
 5. On another laptop or using a different wallet, open **Community projects**, refresh and select the project. Verify the creator independently. Enter an amount, review and confirm in your wallet. Check **My sponsorships** and the transaction receipt. The creator can refresh the project to see the new total.
+
+**Editing a project.** Connect the original creator wallet and open the project. Choose **Edit project** to change its title or description. The first creator to use editing must enable the separate [updates contract](contracts/src/ProjectUpdates.sol) once on Sepolia before saving. This is independent of publishing. Later edits require one transaction each. Refresh to see changes on other laptops. The original text remains accessible. The creator, goal, deadline and payments never change through editing.
 
 **Community projects** accept direct test ETH from any wallet except the creator until the deadline. Gifts are sent immediately, even if the target is missed or exceeded. There is no escrow, refund or matching pool. Anyone can publish, so titles and claims are unverified. Never include sensitive information. The **Language grants** round below still uses its original eligibility list. An ineligible address can connect and use community projects.
 

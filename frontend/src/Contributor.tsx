@@ -84,7 +84,7 @@ export default function Contributor(){
     <header><div className="appFrame appHeader">
       <a className="signature" aria-label="Chorus homepage" href="/"><AudioLines size={30} strokeWidth={2.8}/>Chorus</a>
       <nav aria-label="Contributor navigation">{tabs.map(([key,label])=>
-        <a key={key} href={'#'+key} aria-current={page===key || (selected && key==='discover')?'page':undefined}>
+        <a key={key} href={'#'+key} aria-current={page===key || ((community || selected) && key==='discover')?'page':undefined}>
           {label}{key==='saved' && local.saved.length>0 && ' ('+local.saved.length+')'}
         </a>)}</nav>
       <div className="walletGroup"><span>Ethereum Sepolia</span><WalletPanel round={round} available={available}/></div>
@@ -93,7 +93,8 @@ export default function Contributor(){
       <span className="sr-only" role="status">{announcement}</span>
       {round.dataLoading && !loading && <span className="sr-only" role="status">Refreshing round…</span>}
       <TransactionNotice round={round}/>
-      {!community && <div className="boardLinks"><a href="#community">Community projects →</a><a href="#create">+ Create project</a></div>}
+      {page==="discover" && <OpenProjects round={round} page="discover"/>}
+      {!community && page!=="discover" && <div className="boardLinks"><a href="#community">Community projects →</a><a href="#create">+ Create project</a></div>}
       {temporary && <p role="alert">Your browser has disabled storage. Changes will last until you reload.</p>}
       {community?<OpenProjects key={page} round={round} page={page}/>:loading?<section className="roundLoading" role="status">
         <h1>{page==='results'?'Round results':giving?'My giving':saved?'Saved projects':page.startsWith('project-')?'Project':'Language grants'}</h1>
