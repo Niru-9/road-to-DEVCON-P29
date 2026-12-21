@@ -1,5 +1,15 @@
-import { encodeFunctionData, parseAbi, type Address, type Hex, type PublicClient } from 'viem';
+import { parseEventLogs, type TransactionReceipt, encodeFunctionData, parseAbi, type Address, type Hex, type PublicClient } from 'viem';
 import type { TransactionRequest } from '../types/index.ts';
+
+const events = parseAbi(['event Contribution(uint256 indexed projectId, address indexed contributor, uint256 amount, uint256 contributorTotal)']);
+
+export function confirmsGift(receipt: Pick<TransactionReceipt,'status'|'logs'>, contract:string, account:string,
+  gift:{projectId:number; amount:bigint}) {
+  return receipt.status==='success' && parseEventLogs({abi:events,logs:receipt.logs}).some(log=>
+    log.address.toLowerCase()===contract.toLowerCase() &&
+    log.args.contributor.toLowerCase()===account.toLowerCase() &&
+    log.args.projectId===BigInt(gift.projectId) && log.args.amount===gift.amount);
+}
 
 const abi = parseAbi(['function contribute(uint256 projectId, bytes32[] proof) payable']);
 

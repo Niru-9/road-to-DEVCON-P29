@@ -17,6 +17,7 @@ import { resultsRoutes } from './routes/results.js';
 import { roundRoutes } from './routes/rounds.js';
 
 export interface BuildAppOptions {
+  publicDir?: string;
   logger?: FastifyServerOptions['logger'];
   loggerInstance?: FastifyServerOptions['loggerInstance'];
 }
@@ -32,14 +33,14 @@ export async function buildApp(
   const app = Fastify({
     logger: options.loggerInstance ? undefined : (options.logger ?? false),
     loggerInstance: options.loggerInstance,
-    trustProxy: true,
+    trustProxy: !options.publicDir,
     bodyLimit: 8 * 1024 * 1024,
   });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  await app.register(cors, {
+  if (!options.publicDir) await app.register(cors, {
     origin: ctx.config.corsOrigins === '*' ? true : ctx.config.corsOrigins,
     methods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 86_400,
@@ -52,7 +53,7 @@ export async function buildApp(
     allowList: (request) => request.url === '/health',
   });
 
-  await app.register(swagger, {
+  if (!options.publicDir) await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
       info: {
@@ -73,14 +74,20 @@ export async function buildApp(
     transform: jsonSchemaTransform,
   });
 
-  await app.register(swaggerUi, {
+  if (!options.publicDir) await app.register(swaggerUi, {
     routePrefix: '/docs',
     uiConfig: { docExpansion: 'list', deepLinking: true },
   });
 
   registerErrorHandlers(app);
 
-  app.get(
+  if (options.publicDir) {
+    const { default: serveStatic } = await import('@fastify/static');
+    await app.register(serveStatic, { root: options.publicDir, index: false, wildcard: false });
+    app.get('/', (_, reply) => reply.sendFile('index.html'));
+    app.get('/app', (_, reply) => reply.sendFile('index.html'));
+    app.get('/app/', (_, reply) => reply.sendFile('index.html'));
+  } else app.get(
     '/',
     {
       schema: {
@@ -104,7 +111,7 @@ export async function buildApp(
       await api.register(roundRoutes, { ctx });
       await api.register(resultsRoutes, { ctx });
       await api.register(eligibilityRoutes, { ctx });
-      await api.register(
+      if (!options.publicDir) await api.register(
         async (admin) => {
           await admin.register(adminRoutes, { ctx });
         },

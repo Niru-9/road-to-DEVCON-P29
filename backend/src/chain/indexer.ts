@@ -1,7 +1,7 @@
 import type { Log, PublicClient } from 'viem';
 import { parseEventLogs, zeroAddress } from 'viem';
 import type { Db } from '../db/client.js';
-import { getRoundById, listRounds, setLastIndexedBlock, addRoundContribution } from '../db/rounds.js';
+import { listRounds, setLastIndexedBlock, addRoundContribution } from '../db/rounds.js';
 import { addProjectContribution, getProject, markProjectWithdrawn, setProjectMatch, upsertProject } from '../db/projects.js';
 import { insertContribution } from '../db/contributions.js';
 import { upsertMatch } from '../db/matches.js';
@@ -189,22 +189,13 @@ export class Indexer {
         });
 
         transaction();
-        setLastIndexedBlock(this.db, round.id, batchTo);
-
-        // Re-read accounting fields from chain after every batch. This is cheap
-        // insurance against missed or out-of-order aggregate events.
-        const refreshed = getRoundById(this.db, round.id);
-        if (refreshed) {
-          try {
-            // Compare event totals with the same confirmed block, even if the head moved.
-            await refreshRoundFromChain(this.db, this.client, refreshed, BigInt(batchTo));
-          } catch (error) {
-            this.logger.warn(
-              { round: round.address, error: error instanceof Error ? error.message : String(error) },
-              'could not refresh round aggregates from chain',
-            );
-          }
+        // Providers may retain logs but prune state at intermediate batch boundaries.
+        // Reconcile once at the confirmed target. Keep the final batch retryable
+        // if the provider cannot verify that snapshot.
+        if (batchTo === target) {
+          await refreshRoundFromChain(this.db, this.client, round, BigInt(target));
         }
+        setLastIndexedBlock(this.db, round.id, batchTo);
 
         this.logger.debug(
           { round: round.address, from: batchFrom, to: batchTo, logs: batchLogs },
@@ -351,7 +342,7 @@ export class Indexer {
 
       case 'PoolFunded':
       case 'UnallocatedPoolReclaimed':
-        // Aggregate accounting is refreshed from chain reads after the batch.
+        // Aggregate accounting is refreshed at the confirmed sync target.
         break;
 
       default:

@@ -70,7 +70,7 @@ body {position:relative; background:var(--night); font-family:'DM Sans Variable'
 .reader footer a {gap:8px}
 .shade {position:fixed;inset:0;min-height:100dvh;background:#070610cc}
 .example {position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,500px);max-height:90dvh;overflow:auto;background:white;border-radius:18px;border:1px solid var(--rule);padding:32px}
-.example>button {float:right;padding:4px}
+.example>button[aria-label] {float:right;padding:4px}
 .example h2 {font-size:35px;margin-right:28px}
 .example p {font-size:15px;margin:14px 0 20px}
 .choice {border-top:1px solid var(--rule);padding-block:18px;font-size:14px}
@@ -115,3 +115,36 @@ body {position:relative; background:var(--night); font-family:'DM Sans Variable'
 .choice {flex-wrap:wrap;gap:10px}
 .choice strong {font-size:18px;overflow-wrap:anywhere}
 @media(max-width:520px){.choice>span {width:100%;display:flex;justify-content:space-between;gap:10px;align-items:baseline}}
+
+.reader .resultsLink {width:fit-content;font-weight:600;color:var(--lilac);margin-top:18px;gap:7px}
+
+/* Shared keyboard access and compact screens */
+.appLoading {min-height:100dvh;padding:12vh 5%;background:#f9f9f7;color:#595a65}
+.skipContent {position:fixed;z-index:20;left:16px;top:12px;padding:10px 16px;background:#21212c;color:white;border-radius:9px}
+.skipContent:not(:focus) {clip-path:inset(100%);width:1px;height:1px;padding:0;overflow:hidden}
+:is(.reader,.community) main:focus {outline:none}
+.example {overscroll-behavior:contain;max-height:calc(100dvh - 32px)}
+.example>button[aria-label] {display:grid;place-items:center;width:44px;height:44px;margin:-9px -9px 0 0}
+.example .choice {justify-content:space-between}
+.choice strong {font-variant-numeric:tabular-nums}
+.reader .profiles button {min-height:44px}
+@media(max-width:780px){
+  .reader :is(nav a,footer a,.outlineAction,.resultsLink),.example footer button {min-height:44px}
+  .masthead nav {gap:8px;flex-wrap:wrap}
+  .masthead {row-gap:4px;padding-bottom:5px}
+  .chapter>*,.opening>*,.choice>* {min-width:0}
+  .choice select {max-width:100%;min-height:44px}
+  .choice>span {flex-wrap:wrap}
+  .example h2 {font-size:clamp(28px,8vw,35px);margin-right:40px}
+  .example {padding:20px}
+  .example footer {gap:6px}
+  .example .choice {padding-block:12px;gap:4px}
+  .example .choice strong {margin:0}
+  .example p {margin-block:12px}
+  .reader .introLinks {gap:8px 14px}
+}
+@media(max-width:360px){
+  .reader .introLinks .solid {padding-inline:10px;font-size:13px}
+  .reader .introLinks .outlineAction {font-size:13px}
+  .opening h1 {font-size:10.5vw}
+}

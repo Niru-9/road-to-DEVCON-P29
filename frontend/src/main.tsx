@@ -10,11 +10,12 @@ import { Dashboard } from './Dashboard';
 const Contributor = lazy(() => import('./Contributor'));
 const WalletApp = lazy(() => import('./App'));
 const mode = new URLSearchParams(location.search).get('mode');
-const wallet = mode === 'live' || (!mode && import.meta.env.VITE_LOCAL_TEST_MODE === 'true');
+const wallet = import.meta.env.VITE_CONTRIBUTORS_ONLY !== 'true' &&
+  (mode === 'live' || (!mode && import.meta.env.VITE_LOCAL_TEST_MODE === 'true'));
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Suspense fallback={<p role="status" className="p-8">Opening Chorus…</p>}>
+    <Suspense fallback={<p role="status" className="appLoading">Opening Chorus…</p>}>
       {location.pathname.replace(/\/$/, '') === '/app' ? <Contributor /> : wallet ? <WalletApp /> : <Dashboard />}
     </Suspense>
   </React.StrictMode>

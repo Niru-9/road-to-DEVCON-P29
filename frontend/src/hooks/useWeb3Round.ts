@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { estimateContribution, matchesReview, paidFee } from '../lib/contribution';
+import { confirmsGift, estimateContribution, matchesReview, paidFee } from '../lib/contribution';
 import type { Address, Hash, Hex } from 'viem';
 import * as api from '../api/client';
 import {
@@ -60,7 +60,7 @@ async function waitForIndex<T>(
     } catch {
       // API may be briefly unavailable while the indexer catches up.
     }
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
   }
   return false;
 }
@@ -80,13 +80,14 @@ export function useWeb3Round() {
   const [contributions, setContributions] = useState<ContributionRecord[]>([]);
   const [results, setResults] = useState<ResultsData | null>(null);
   const [verify, setVerify] = useState<VerifyData | null>(null);
-  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState('');
 
   const [eligibility, setEligibility] = useState<EligibilityProof | null>(null);
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const [eligibilityError, setEligibilityError] = useState('');
 
+  const [receipts,setReceipts] = useState<{account:string; hash:string; projectId:number; amount:bigint}[]>([]);
   const [txStatus, setTxStatus] = useState<TxStatus>({ status: 'idle' });
 
   const proofVersion = useRef(0);
@@ -130,6 +131,8 @@ export function useWeb3Round() {
         totalScoreWei:resultsData.round.totalScore.toString(), totalMatchAllocatedWei:resultsData.round.totalMatchAllocatedWei.toString(),
         matchingPoolWei:resultsData.round.matchingPoolWei.toString(), integrity:resultsData.integrity, formula:resultsData.formula});
       setContributions(contributionRows);
+      const indexed = new Set(contributionRows.map(row=>row.txHash.toLowerCase()));
+      setReceipts(previous=>previous.filter(item=>!indexed.has(item.hash.toLowerCase())));
       setProjects(resultsData.projects);
     } catch (error) {
       if(version===refreshVersion.current) setDataError(errorMessage(error));
@@ -241,7 +244,7 @@ export function useWeb3Round() {
   }, [checkEligibility, handleDisconnect]);
 
   const submitTransaction = useCallback(
-    async (transaction: TransactionRequest, action: string): Promise<ActionResult> => {
+    async (transaction: TransactionRequest, action: string, gift?: {projectId:number; amount:bigint}): Promise<ActionResult> => {
       const context = walletRef.current;
       if (!context) return { success: false, error: 'Connect a wallet before submitting a transaction.' };
       if (Number(transaction.chainId) !== CHAIN_ID) {
@@ -267,15 +270,29 @@ export function useWeb3Round() {
       // a receipt with success status is returned by the chain.
       setTxStatus({ status: 'pending', action, hash });
       try {
-        const receipt = await context.publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 });
+        const receipt = await context.publicClient.waitForTransactionReceipt({ hash, pollingInterval: 1_500, timeout: 120_000 });
         if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.');
         hash=receipt.transactionHash;
+        // A wallet can replace or cancel the original transaction. Only show the
+        // reviewed gift when the actual mined receipt contains its round event.
+        if (gift) {
+          const account=context.account.toLowerCase();
+          if (!confirmsGift(receipt, CONTRACT_ADDRESS, account, gift)) {
+            throw new Error('The receipt did not confirm the reviewed gift.');
+          }
+          setReceipts(previous=>[...previous,{account,hash,...gift}]);
+        }
+        if (walletRef.current?.account.toLowerCase()!==context.account.toLowerCase()) {
+          return {success:true,txHash:hash};
+        }
         setTxStatus({ status: 'confirmed', action, hash });
         refreshBalance();
         return { success: true, txHash: hash };
       } catch (error) {
         const message = errorMessage(error);
-        setTxStatus({ status: 'failed', action, hash, error: message });
+        if (walletRef.current?.account.toLowerCase()===context.account.toLowerCase()) {
+          setTxStatus({ status: 'failed', action, hash, error: message });
+        }
         return { success: false, txHash: hash, error: message };
       }
     },
@@ -335,7 +352,7 @@ export function useWeb3Round() {
               account: walletAddress, amount: amountWei, data: quote.data })) {
           throw new Error('The wallet, recipient or amount changed. Review your gift again.');
         }
-        const submitted = await submitTransaction(prepared.transaction, `contribute to project ${projectId}`);
+        const submitted = await submitTransaction(prepared.transaction, `contribute to project ${projectId}`, {projectId,amount:amountWei});
         if (!submitted.success) return submitted;
         void refreshData();
         void waitForIndex(api.fetchContributions, rows=>rows.some(row=>row.txHash.toLowerCase()===submitted.txHash?.toLowerCase())).then(refreshData);
@@ -426,6 +443,7 @@ export function useWeb3Round() {
     eligibilityLoading,
     eligibilityError,
     checkEligibility,
+    receipts,
     // Transactions
     txStatus,
     contributeToProject,

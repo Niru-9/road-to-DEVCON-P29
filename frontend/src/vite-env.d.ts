@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_CONTRIBUTORS_ONLY?: string;
   readonly VITE_CHAIN_ID?: string;
   readonly VITE_NETWORK_NAME?: string;
   readonly VITE_RPC_URL?: string;

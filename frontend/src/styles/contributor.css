@@ -71,7 +71,7 @@
 .givingBox,.activity {padding:clamp(22px,3vw,36px);overflow-wrap:anywhere}
 .givingBox h3,.givingBox form {margin-top:20px}
 .givingBox label,.givingBox p {font-size:15px}
-.givingBox input {display:block;border:1px solid #adaeba;border-radius:8px;padding:10px 14px;width:100%;margin-top:7px;font-size:22px}
+.givingBox input {display:block;border:1px solid #83838f;border-radius:8px;padding:10px 14px;width:100%;margin-top:7px;font-size:22px}
 .presets {margin-top:12px}
 .presets button {flex:1;border-radius:7px;border:1px solid var(--rule);font-size:14px;padding:9px 2px}
 .presets [aria-pressed=true],.presets button:hover {background:#f1efff;border-color:var(--accent);color:var(--accent)}
@@ -86,7 +86,7 @@
 .historyRow b {font-weight:550}
 .walletInfo [role=alert],.community [role=alert],.walletInfo .disconnect {color:#a43323}
 .walletInfo .disconnect {display:block}
-.walletAddress {font-family:monospace;font-size:14px;overflow-wrap:anywhere}
+.walletAddress {user-select:all;font-family:monospace;font-size:14px;overflow-wrap:anywhere}
 .balanceLine,.txNote {display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;border-block:1px solid var(--rule);padding:18px 0;margin:22px 0;font-size:14px}
 .balanceLine strong,.txNote a {overflow-wrap:anywhere}
 .example.walletInfo h2 {font-size:36px}
@@ -140,3 +140,114 @@
 .feeCheck,.feePaid {color:var(--copy);font-size:13px;overflow-wrap:anywhere}
 .feePaid {width:100%}
 .feeCheck:hover {color:var(--accent);text-decoration:underline}
+
+.resultsPage {max-width:976px;margin:auto}
+.resultsLink {font-size:14px;color:var(--accent);font-weight:600;margin-top:8px}
+.resultsBody {font-variant-numeric:tabular-nums}
+.splitPanel {margin:32px 0 42px;padding:clamp(20px,3vw,34px);background:white;border:1px solid var(--rule);border-radius:16px}
+.splitPanel .appLine {flex-wrap:wrap}
+.splitPanel .appLine strong {font-size:19px;font-weight:600;overflow-wrap:anywhere}
+.shareTrack {display:flex;background:var(--rule);height:22px;overflow:hidden;border-radius:6px;margin:22px 0 16px}
+.shareTrack span,.splitLegend li:before {background:#6757d5}
+.shareTrack .video,.splitLegend .video:before {background:#ec8a40}
+.splitLegend,.splitLegend li {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.splitLegend {justify-content:space-between}
+.splitLegend li {font-size:14px;gap:8px}
+.splitLegend li:before {content:"";height:11px;width:11px;border-radius:3px}
+.resultsBody p {max-width:80ch;font-size:15px}
+.splitPanel p {border-top:1px solid var(--rule);padding-top:17px;margin-top:20px}
+.resultList {margin-top:22px;border-top:1px solid var(--rule)}
+.resultRow {display:grid;grid-template-columns:1fr 1.9fr;align-items:center;gap:22px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.resultRow h3 {font-size:17px;font-weight:600;line-height:1.35;margin-bottom:6px}
+.resultRow svg {flex:none;color:var(--accent)}
+.resultRow dl {display:grid;grid-template-columns:0.75fr 1.3fr 1.3fr;text-align:right;gap:12px}
+.resultRow dt,.resultRow span {color:var(--copy);font-size:14px}
+.resultRow dd {font-size:15px;font-weight:600;overflow-wrap:anywhere;margin-top:6px}
+.resultRow dl div:last-child dd {color:var(--accent)}
+.matchNotes summary {display:flex;justify-content:space-between;align-items:center;padding:20px 0;cursor:pointer;font-weight:600}
+.matchNotes[open] svg {transform:rotate(180deg)}
+.matchNotes p:first-of-type {margin-top:0}
+@media(max-width:1050px){
+  .appHeader nav {gap:18px}
+  .walletGroup span {display:none}
+  .resultRow {grid-template-columns:1fr;gap:12px}
+  .resultRow dl {text-align:left}
+}
+@media(max-width:780px){
+  .appHeader nav {gap:6px}
+  .pool .resultsLink {display:none}
+  .splitLegend li {width:100%;display:grid;grid-template-columns:auto 1fr auto}
+  .resultRow dl {display:block}
+  .resultRow dl div {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;padding:4px 0}
+  .resultRow dd {margin:0}
+}
+@media(max-width:380px){.appHeader nav {font-size:13px}}
+
+.community,.walletInfo {font-variant-numeric:tabular-nums}
+.community main :is(h1,h2)[tabindex="-1"]:focus {outline:none}
+.roundLoading p {margin-top:18px}
+.roundLoading button,.precision {color:var(--accent);font-size:14px;font-weight:600;min-height:44px}
+.precision {display:flex;align-items:center;gap:9px}
+.precision {cursor:pointer;width:fit-content}
+.precision input {accent-color:var(--accent);width:18px;height:18px}
+.precision+.resultList {margin-top:4px}
+.givingBox input[aria-invalid=true] {border-color:#a43323}
+.givingBox [role=alert] {margin-top:14px}
+.example.walletInfo>button.appAction {padding:12px 19px}
+.poolHelp {max-height:min(75dvh,var(--available-height,75dvh));overflow:auto}
+.community :is(.appLine,.roundInfo),.appHeader nav {flex-wrap:wrap}
+:is(.appHeader,.detailLayout,.shelf,.resultRow,.splitLegend li,.appLine,.historyRow)>* {min-width:0}
+.community :is(.historyRow,.giftHeading,.resultRow,.listing,.detailLayout,.splitLegend,.roundInfo) {overflow-wrap:anywhere}
+.community svg:not(.cover) {flex-shrink:0}
+.community .saveButton {width:44px;height:44px}
+@media(max-width:780px){
+  .community :is(.walletButton,.appAction,.textLink,.returnLink,.poolLabel,.presets button,.feeCheck,.cardEnd a,.historyRow a,footer a,footer button,.txNote a),.walletInfo .textLink,.poolHelp a {display:inline-flex;align-items:center;min-height:44px}
+  .community h1 {font-size:clamp(36px,10.5vw,46px)}
+  .detailLayout h1 {font-size:clamp(32px,9vw,40px)}
+  .community .appHeader nav a {min-height:46px;white-space:nowrap}
+  .roundInfo {gap:8px}
+  .roundInfo time {padding-left:9px;line-height:1.4}
+  .community .pool {display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding-top:9px}
+  .community .poolLabel {justify-self:start}
+  .pool strong {font-size:26px;text-align:right}
+  .community .pool .resultsLink {display:inline-flex;grid-column:1/-1;width:fit-content;min-height:44px;margin:0}
+  .community footer {gap:4px 16px;padding-block:14px}
+  .community footer button {margin:0}
+  .cardEnd {align-items:flex-start;gap:4px 16px}
+  .detailLayout dl {grid-template-columns:auto minmax(0,1fr)}
+  .splitPanel {margin-block:24px 32px}
+  .splitLegend li {grid-template-columns:auto minmax(0,1fr) auto}
+  .splitLegend li a {min-height:44px}
+  .splitLegend {gap:6px}
+  .resultRow dl div {padding:6px 0}
+  .giftHeading {gap:6px}
+  .giftGroup .historyRow {gap:4px 16px}
+  .fundingSummary div {align-items:baseline}
+  .walletInfo .textLink {margin-top:6px}
+}
+@media(max-width:480px){
+  .community :is(.activity,.givingBox,.listingBody,.splitPanel) {padding:18px}
+  .appHeader .walletButton {gap:5px;padding-inline:10px}
+  .appHeader nav {gap:4px}
+  .community footer {display:grid;grid-template-columns:1fr auto}
+  .community footer button {grid-column:1;grid-row:2}
+  .community footer a:last-child {grid-column:2;grid-row:1}
+  .detailLayout .appLine {gap:8px}
+  .cardEnd .raised {width:100%}
+  .fundingSummary div {display:grid;gap:1px}
+  .fundingSummary div+div {margin-top:5px}
+  .resultRow dl div {gap:4px}
+  .splitPanel .appLine {gap:8px 12px}
+  .splitPanel .appLine h2 {font-size:24px}
+  .splitPanel .appLine strong {font-size:17px}
+  .giftTotal {font-size:clamp(18px,5.5vw,22px)}
+  .givingBox {scroll-margin-block:12px}
+  .walletAddress {max-width:25ch}
+}
+@media(max-width:355px){
+  .appHeader .signature {font-size:21px}
+  .appHeader .walletButton {font-size:12px}
+  .appHeader nav {font-size:12px}
+  .community .pool {grid-template-columns:1fr;gap:0}
+  .pool strong {text-align:left}
+}

@@ -1,3 +1,4 @@
+import { summaryEth } from './lib/format';
 import archive from '../../deployments/sepolia.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, AudioLines, Plus, Minus } from 'lucide-react';
@@ -50,8 +51,10 @@ const questions = [
   ['Why fund translations and lessons?', 'A guide can be useful to a whole class even when few students can afford to pay for it. A sponsor can help cover the cost and let the people who would use the guide help decide where that money goes.'],
   ['What is quadratic funding?', 'It’s a way to divide a shared fund. Chorus combines each person’s gifts to a project, takes the square root of each total, adds the roots and squares the sum. Each project receives a share of the fund in proportion to its score.'],
   ['Can someone split a gift to earn a larger match?', 'Several gifts from the same wallet count as one total for that project. Only wallets on the round’s eligibility list can give. The people preparing that list are responsible for checking that each person is represented once.'],
-  ['Why use Ethereum?', 'The funding rules run in a public program called a smart contract. Anyone can check the recorded gifts and how the program divides the fund. Chorus uses Sepolia, an Ethereum test network, so this demonstration uses test funds.'],
-  ['Do I need a wallet?', 'You can read about the projects and try the example without a wallet. An eligible wallet is needed only to make a test contribution while a round is open.'],
+  ['Why use Ethereum?', 'The funding rules run in a public program called a smart contract. Anyone can check the recorded gifts and how the program divides the fund. Chorus uses Sepolia, an Ethereum test network, so contributions use test ETH only.'],
+  ['Who can contribute?', 'The round organizer approves wallet addresses. Connect your wallet to check whether yours is on the list. If it is missing, contact the organizer with your public address before the round closes. Never share your recovery phrase. A project’s payout wallet cannot fund that same project.'],
+  ['What can other people see?', 'Your wallet address, project choice and contribution amount are public on Sepolia. My giving filters the public record for the connected address. Saved projects stay in this browser.'],
+  ['Do I need a wallet?', 'You can browse projects, view results and try the example without a wallet. An eligible wallet is needed only to make a test contribution while a round is open.'],
 ];
 
 function Questions() {
@@ -71,14 +74,16 @@ function Questions() {
 export function Dashboard() {
   const [index, setIndex] = useState<Awaited<ReturnType<typeof readRound>>>();
   const [failed, setFailed] = useState(false);
+  const [loading,setLoading]=useState(true);
   const pending = useRef(false);
   const refresh = useCallback(async () => {
     if (pending.current) return;
     pending.current = true;
+    setLoading(true);
     setFailed(false);
     try { setIndex(await readRound()); }
     catch { setFailed(true); }
-    finally { pending.current = false; }
+    finally { setLoading(false); pending.current = false; }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -89,6 +94,7 @@ export function Dashboard() {
   const data = index?.data;
   const reliable = !summary?.syncFailed && data?.integrity.ok;
   return <div className="reader" id="top">
+    <a className="skipContent" href="#content">Skip to content</a>
     <header><div className="measure masthead">
       <a className="signature" href="#top"><AudioLines aria-hidden size={32} strokeWidth={2.8}/>Chorus</a>
       <nav aria-label="Main">
@@ -98,7 +104,7 @@ export function Dashboard() {
       </nav>
       <a className="outlineAction" href="/app">Open App <ArrowUpRight size={16}/></a>
     </div></header>
-    <main className="measure">
+    <main id="content" tabIndex={-1} className="measure">
       <section className="opening" aria-labelledby="purpose">
         <div>
           <h1 id="purpose">Fund learning in<br/><em>local languages.</em></h1>
@@ -127,17 +133,18 @@ export function Dashboard() {
           {summary && reliable && <p>{roundMessage(summary, data.projects.length)}</p>}
           {(showArchive || !!data?.projects.length) && summary?.phase !== 'open' ? <a className="solid" href="/app">Open App <ArrowUpRight size={16}/></a> : null}
           {summary && reliable && summary.phase === 'open' &&
-            <a className="solid" href="/app">Contribute test funds <ArrowUpRight size={16}/></a>}
+            <a className="solid" href="/app">Support a project <ArrowUpRight size={16}/></a>}
+          {summary && reliable && <a className="resultsLink" href="/app#results">Round results <ArrowUpRight size={16}/></a>}
         </div>
         <div className="profiles">
           {showArchive && archive.projects.map(project=><article key={project.id}><ProjectCopy project={project}/></article>)}
           {failed && <p role="status">{showArchive ? 'Showing archived projects.' : 'We couldn’t load the projects.'} <button onClick={refresh}>Try again</button></p>}
-          {!showArchive && !index && !failed && <p role="status">Loading projects…</p>}
-          {data && !reliable && <p role="status">We can’t confirm the latest funding details. <button onClick={refresh}>Try again</button></p>}
+          {!showArchive && loading && <p role="status">Loading projects…</p>}
+          {data && !loading && !failed && !reliable && <p role="status">We can’t confirm the latest funding details. <button onClick={refresh}>Try again</button></p>}
           {data && !data.projects.length && <p>There are no registered projects to show yet.</p>}
           {data?.projects.map(project => <article key={project.id}>
             <ProjectCopy project={project}/>
-            {reliable && project.contributorCount > 0 && <small>{project.contributorCount} {project.contributorCount===1?'supporter':'supporters'} · {project.contributionsEth} test ETH raised</small>}
+            {reliable && project.contributorCount > 0 && <small>{project.contributorCount} {project.contributorCount===1?'supporter':'supporters'} · {summaryEth(project.contributionsWei)} test ETH raised</small>}
           </article>)}
         </div>
       </section>
@@ -152,6 +159,6 @@ export function Dashboard() {
       </section>
       <Questions/>
     </main>
-    <footer className="measure"><span>Chorus · A demonstration on Ethereum’s Sepolia test network</span><a href="#top">Back to top <ArrowUp size={15}/></a></footer>
+    <footer className="measure"><span>Chorus · Ethereum Sepolia · Test ETH only</span><a href="#top">Back to top <ArrowUp size={15}/></a></footer>
   </div>;
 }

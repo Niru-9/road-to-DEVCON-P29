@@ -18,8 +18,27 @@ const record=JSON.parse(readFileSync(path('../../deployments/sepolia-december.js
 const host='127.0.0.1'
 const origin='http://127.0.0.1:4180'
 const ui='http://127.0.0.1:4181'
+const apiBase='http://127.0.0.1:43111'
+async function existingDemo(){
+  try{
+    const options={signal:AbortSignal.timeout(4000),redirect:'error'}
+    const [app,results]=await Promise.all([
+      fetch(ui+'/app',options),
+      fetch(apiBase+'/api/v1/rounds/'+record.address+'/results',options)
+    ])
+    if(!app.ok || !results.ok || !(await app.text()).includes('<title>Chorus')) return false
+    const {data}=await results.json()
+    return data?.round?.chainId===record.chainId &&
+      data.round.address.toLowerCase()===record.address.toLowerCase() &&
+      data.integrity?.ok && data.projects?.length===2
+  }catch{return false}
+}
+if(demo && !check && await existingDemo()){
+  console.log('Chorus is already running.',ui+'/app#discover',ui+'/app#results')
+  process.exit(0)
+}
 const config=parseConfig({CHAIN_ID:'11155111',HOST:host,PORT:'43111',DATABASE_PATH:check?':memory:':path('../data/session.db'),
-  CORS_ORIGINS:ui, INDEXER_POLL_MS:'12000',INDEXER_CONFIRMATIONS:'1'})
+  CORS_ORIGINS:ui, INDEXER_POLL_MS:'4000',INDEXER_CONFIRMATIONS:'1'})
 mkdirSync(path('../data'),{recursive:true})
 const file=path('../data/sepolia-session.json')
 const state=demo?{account:record.operator,hashes:[record.deploymentTx,...record.registrationTxs]}:existsSync(file)?JSON.parse(readFileSync(file,'utf8')):{hashes:[]}
@@ -29,7 +48,15 @@ const {ctx}=createRuntime(config,logger)
 const {client,db,indexer}=ctx
 if(await client.getChainId()!==11155111) throw Error('Sepolia required')
 const api=await buildApp(ctx,{loggerInstance:logger})
-if(!check) await api.listen({host,port:43111})
+if(!check){
+  try{await api.listen({host,port:43111})}
+  catch(error){
+    if(error.code!=='EADDRINUSE') throw error
+    console.error('Port 43111 is busy. If Chorus is starting, wait for the app at '+ui+'/app. Otherwise check the process using that port before restarting.')
+    db.close()
+    process.exit(1)
+  }
+}
 let ready=false
 async function activate(info){
   const {address,startBlock,addresses}=info

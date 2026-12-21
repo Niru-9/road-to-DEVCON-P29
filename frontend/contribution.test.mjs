@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeFunctionData, parseAbi } from 'viem';
 import { estimateContribution, matchesReview, paidFee } from './src/lib/contribution.ts';
-import { parseAmountToWei } from './src/lib/format.ts';
+import { summaryEth, parseAmountToWei } from './src/lib/format.ts';
 
 const account = '0x1111111111111111111111111111111111111111';
 const address = '0x2222222222222222222222222222222222222222';
@@ -50,4 +50,14 @@ test('actual fees use receipt gas and exclude unrelated payers',()=>{
   assert.equal(paidFee(receipt,address,address),null);
   assert.equal(paidFee({...receipt,to:null},account,address),null);
   assert.equal(paidFee({...receipt,status:'reverted'},account,address),null);
+});
+
+test('ETH summaries distinguish exact values, tiny gifts and rounded matches',()=>{
+  assert.equal(summaryEth(0n),'0');
+  assert.equal(summaryEth(1n),'<0.00000001');
+  assert.equal(summaryEth(100000000000000n),'0.0001');
+  assert.equal(summaryEth(666666686268639n),'≈0.00066667');
+  assert.equal(summaryEth(333333313731360n),'≈0.00033333');
+  assert.equal(summaryEth(999999999999999999n),'≈1');
+  assert.equal(summaryEth(123456789123456789123456789n),'≈123456789.12345679');
 });

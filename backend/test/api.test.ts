@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { decodeFunctionData } from 'viem';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -286,4 +287,25 @@ describe('HTTP API', () => {
     const project = makeProject(0);
     expect(project.payout).toBe(PAYOUT_0);
   });
+});
+
+it('serves contributor pages and the public API without operator routes', async () => {
+  const db = openDatabase(':memory:');
+  const app = await buildApp(fakeContext(db), {
+    publicDir: fileURLToPath(new URL('./public/', import.meta.url)),
+  });
+  try {
+    for (const url of ['/', '/app', '/app/']) {
+      const page = await app.inject({ method: 'GET', url });
+      expect(page.statusCode).toBe(200);
+      expect(page.body).toContain('Chorus');
+    }
+    expect((await app.inject({ method: 'GET', url: '/api/v1/rounds' })).statusCode).toBe(200);
+    for (const url of ['/api/v1/admin/status', '/docs', '/step']) {
+      expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+    }
+  } finally {
+    await app.close();
+    closeDatabase(db);
+  }
 });

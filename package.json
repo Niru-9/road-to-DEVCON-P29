@@ -9,6 +9,10 @@
     "fmt": "forge fmt",
     "compile:solc": "solcjs --bin --abi --optimize --base-path . --include-path node_modules -o contracts/solc-out contracts/src/QuadraticFundingRound.sol",
     "flatten:remix": "node scripts/flatten.mjs contracts/src/QuadraticFundingRound.sol contracts/remix/QuadraticFundingRound.sol",
+    "setup": "npm --prefix backend ci --include=dev --ignore-scripts --prefer-offline && npm --prefix frontend ci --include=dev --prefer-offline && npm run build:app",
+    "build:app": "npm --prefix backend run build && node backend/scripts/contributor-app.mjs --build",
+    "start": "node backend/scripts/contributor-app.mjs",
+    "rehearse:local": "npm run compile:solc && npm --prefix backend run build && node backend/scripts/rehearse-session.mjs",
     "demo": "node backend/scripts/sepolia-session.mjs --demo",
     "demo:check": "node backend/scripts/sepolia-session.mjs --check",
     "present": "node scripts/present.mjs"

@@ -1,6 +1,14 @@
 import { formatEther, parseEther } from 'viem';
 import type { RoundPhase } from '../types';
 
+/** Summaries only. Use exact wei for payment, review and receipts. */
+export function summaryEth(wei: bigint): string {
+  const unit = 10_000_000_000n; // one hundred-millionth of an ETH
+  if (wei % unit === 0n) return formatEther(wei);
+  if (wei < unit) return '<0.00000001';
+  return '≈' + formatEther(((wei + unit / 2n) / unit) * unit);
+}
+
 /** Display-only conversion from exact wei. Never use the result for transaction amounts. */
 export function weiToEthString(wei: bigint, decimals = 6): string {
   if (wei > 0n && wei < 10n ** BigInt(18-decimals)) return formatEther(wei);

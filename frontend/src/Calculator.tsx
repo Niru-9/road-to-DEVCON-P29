@@ -1,5 +1,5 @@
 import { formatEther } from 'viem';
-import { weiToEthString } from './lib/format';
+import { summaryEth } from './lib/format';
 import { useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { ArrowUpRight, X } from 'lucide-react';
@@ -7,7 +7,7 @@ import { projectMatches } from './lib/projection';
 
 const pair = [{id:0,scoreWei:0n},{id:1,scoreWei:0n}];
 const pool = 10n ** 16n;
-const eth = (amount:bigint) => weiToEthString(amount, 6) + ' test ETH';
+const eth = (amount:bigint) => summaryEth(amount) + ' test ETH';
 
 export function Calculator() {
   const [counts, setCounts] = useState([1,4]);
@@ -30,7 +30,7 @@ export function Calculator() {
               {[1,4,16,25,100].map(n=><option value={n} key={n}>{n} {n===1?'gift':'gifts'} of {formatEther(pool/BigInt(n))}</option>)}
             </select>
           </label>
-          <span>From sponsor<strong>{eth(match)}</strong></span>
+          <span>From sponsor<strong aria-live="polite">{eth(match)}</strong></span>
         </div>)}
         <p aria-live="polite">{counts[0]===counts[1]?'Both projects have equal support and split the match equally.':
           'Project '+(counts[0]>counts[1]?'A':'B')+' earns more of the match because more people gave.'}</p>
