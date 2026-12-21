@@ -1,10 +1,15 @@
 import {useEffect,useState} from 'react'
-import {encodeFunctionData,formatEther,parseEther,zeroAddress,type Address,type Hex} from 'viem'
+import {parseAbiItem,parseEventLogs,encodeFunctionData,formatEther,parseEther,zeroAddress,type Address,type Hex} from 'viem'
 import {CHAIN} from './config/contracts'
 import {deployment,installed,proxy,reader,registry,type Entry} from './lib/openProjects'
 import type {Web3Round} from './hooks/useWeb3Round'
 import {Balance} from './WalletPanel'
 
+const draftKey='chorus:community:draft'
+function readDraft(){
+  try{return JSON.parse(sessionStorage.getItem(draftKey)||'{}') as {title?:string;description?:string;days?:number;amount?:string}}
+  catch{return {}}
+}
 const bytes=(s:string)=>new TextEncoder().encode(s.trim()).length
 const explorer='https://sepolia.etherscan.io/'
 const eth=(n:bigint)=>formatEther(n)+' test ETH'
@@ -21,11 +26,16 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
   const [busy,wait]=useState(false)
   const [notice,say]=useState('')
   const [hash,receipt]=useState<Hex>()
-  const [title,name]=useState('')
-  const [description,describe]=useState('')
-  const [days,duration]=useState(14)
-  const [amount,enter]=useState('')
+  const [draft]=useState(()=>creating?readDraft():{})
+  const [title,name]=useState(draft.title??'')
+  const [description,describe]=useState(draft.description??'')
+  const [days,duration]=useState(draft.days??14)
+  const [amount,enter]=useState(draft.amount??'')
   const [review,confirm]=useState(false)
+  useEffect(()=>{
+    if(!creating)return
+    try{sessionStorage.setItem(draftKey,JSON.stringify({title,description,days,amount}))}catch{/* storage disabled */}
+  },[creating,title,description,days,amount])
   const value=/^\d{1,18}(\.\d{1,18})?$/.test(amount)?parseEther(amount):0n
   useEffect(()=>{confirm(false);move(0n)},[account])
   useEffect(()=>{
@@ -68,9 +78,23 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
       sent=true;receipt(txHash);say('Waiting for confirmation…')
       const result=await reader.waitForTransactionReceipt({hash:txHash,timeout:120000})
       if(result.status!=='success'){say('Transaction reverted. No project or gift was recorded.');return}
-      say(deploy?'Directory ready. Publish your project below.':creating?'Project published.':'Sponsorship confirmed. Thank you!')
+      if(creating&&!deploy){
+        const [event]=parseEventLogs({
+          abi:[parseAbiItem('event Published(uint256 indexed id, address indexed creator)')],
+          logs:result.logs.filter(log=>log.address.toLowerCase()===registry.address.toLowerCase())
+        })
+        if(!event || event.args.creator.toLowerCase()!==account.toLowerCase()){
+          say('No publication event found. Check your receipt before trying again.')
+          return
+        }
+        try{sessionStorage.removeItem(draftKey)}catch{/* storage disabled */}
+        r.refreshBalance()
+        if(location.hash==='#create')location.hash='entry-'+event.args.id
+        return
+      }
+      say(deploy?'Directory ready. Your project is still a draft. Review and publish it in a second transaction.':'Sponsorship confirmed. Thank you!')
       confirm(false);if(!deploy)enter('');refresh(x=>x+1);r.refreshBalance()
-      if(creating&&!deploy){name('');describe('')}
+
     }catch{
       say(sent?'Confirmation delayed. Check the receipt before trying again.':'Transaction not completed. Check your wallet, Sepolia balance and project deadline.')
     }finally{wait(false)}
@@ -93,7 +117,7 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
     {!creating&&!id && <div className="openFilters">{[['community','All projects'],['mine','My projects'],['sponsored','My sponsorships']].map(([key,label])=>
       <a key={key} href={'#'+key} aria-current={page===key?'page':undefined}>{label}</a>)}</div>}
     <div role="status">{notice} {hash && <a className="textLink" href={explorer+'tx/'+hash} target="_blank" rel="noreferrer">View receipt ↗</a>}
-      {creating&&hash&&data?.ready&&<a href="#mine" className="textLink">My projects →</a>}</div>
+      {creating&&hash&&data?.ready&&!notice.startsWith('Directory ready')&&<a href="#mine" className="textLink">My projects →</a>}</div>
     {r.walletError && <p role="alert">Check your wallet and try connecting again.</p>}
     {failed?<p role="alert">Couldn’t load this page from Sepolia. Check your connection or project link.</p>:!data?<p role="status">Checking Sepolia…</p>:
     creating||id? id&&!p?<p>Project unavailable.</p>:<div className="detailLayout">
@@ -112,9 +136,9 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
         <p>{creating?'Payout wallet':'Creator and payout wallet'}</p>
         {(!creating||r.walletConnected)&&<a className="textLink" href={explorer+'address/'+(creating?account:p!.creator)} target="_blank" rel="noreferrer">{creating?account:p!.creator}</a>}
         {r.correctNetwork&&r.walletConnected&&<Balance round={r}/>}
-        {deploy?<p>The first publisher sets up the shared directory once. This costs gas only. Publish separately after confirmation.</p>:
-          <p>{creating?'The goal is a target. Gifts go to you even if it isn’t reached.':'Check the creator’s address. Gifts are immediate and irreversible, even if the goal isn’t reached.'}</p>}
-        {!creating&&Number(p!.closes)*1000<=Date.now()?<p>Funding has closed.</p>:!creating&&p!.creator.toLowerCase()===account.toLowerCase()?<p>You created this project. Share the page URL with other sponsors.</p>:<>
+        {deploy?<p>Step 1 of 2 · Set up the directory. This only deploys the contract. Your draft stays here until you approve a second transaction to publish it.</p>:
+          <p>{creating?'Review your draft, then choose Publish in wallet. Gifts go to you even if the target isn’t reached.':'Check the creator’s address. Gifts are immediate and irreversible, even if the goal isn’t reached.'}</p>}
+        {!creating&&Number(p!.closes)*1000<=Date.now()?<p>Funding has closed.</p>:!creating&&p!.creator.toLowerCase()===account.toLowerCase()?<p>Project #{String(p!.id)} is published. You created this project. Share the page URL with other sponsors.</p>:<>
           <label>{creating?'Target':'Gift'} in test ETH<input disabled={busy||review} inputMode="decimal" value={amount} onChange={e=>enter(e.target.value.trim())}/></label>
           {amount&&!value?<p role="alert">Enter a positive amount with up to 18 decimals.</p>:null}
           {access || (deploy?<button className="appAction" disabled={busy} onClick={send}>Set up directory in wallet</button>:review?<>
