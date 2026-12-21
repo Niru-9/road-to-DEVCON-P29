@@ -40,10 +40,10 @@ export function WalletPanel({round:r,available}:Props){
             <p>Switch to Sepolia to view your balance and contribute. Mainnet ETH is never used.</p>
             <button className="appAction" onClick={()=>void r.switchNetwork()}>Switch to Sepolia</button>
           </> : <>
-            <Balance round={r}/>
+            <Balance round={r}/><p>Community projects are open to every Sepolia wallet.</p>
             <p role="status">{r.dataLoading&&!available?'Checking round…':!available?'Round information is offline. Eligibility can’t be checked right now.':
               r.eligibilityLoading?'Checking eligibility…':proof?.rootMatchesOnchain?
-              proof.eligible?'Your address is on this round’s eligibility list.':'Your address isn’t on this round’s eligibility list.':
+              proof.eligible?'Your address is on the language grants eligibility list.':'This wallet can sponsor community projects. The original language grants round is invite-only.':
               'We couldn’t verify eligibility for this round.'}</p>
             <button className="textLink" disabled={r.dataLoading||r.eligibilityLoading} onClick={()=>{r.refreshBalance();void r.refreshData();void r.checkEligibility()}}>{r.dataLoading||r.eligibilityLoading?'Refreshing…':'Refresh wallet'}</button>
             {url && <a className="textLink" href={url} target="_blank" rel="noreferrer">View on Etherscan ↗</a>}

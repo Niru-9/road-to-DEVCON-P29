@@ -251,3 +251,20 @@
   .community .pool {grid-template-columns:1fr;gap:0}
   .pool strong {text-align:left}
 }
+
+.boardLinks,.openFilters {display:flex;gap:20px;flex-wrap:wrap;color:var(--accent);font-weight:600;margin-bottom:26px}
+.boardLinks {justify-content:space-between}
+.openFilters {margin-block:26px}
+.openFilters [aria-current] {border-bottom:2px solid}
+.openBoard {overflow-wrap:anywhere}
+.openBoard label {display:block;margin-top:18px;font-weight:600}
+.openBoard :is(input,textarea,select) {display:block;width:100%;border:1px solid #9898a6;border-radius:9px;margin-top:6px;padding:12px;font:inherit;background:white;color:var(--ink)}
+.openBoard fieldset {min-width:0}
+.openBoard .headingLine .appAction {width:auto;flex-shrink:0;margin:0}
+.openBoard .textLink {margin:14px 12px 10px 0}
+.openBoard button:disabled {opacity:.6;cursor:default}
+.openTotals {margin-block:22px;font-size:14px;color:var(--copy)}
+.openTotals strong {color:var(--ink);font-size:18px}
+.openTotals progress {display:block;accent-color:var(--accent);width:100%;margin:8px 0}
+.openBoard [role=status]:not(:empty) {margin-block:18px;color:var(--accent)}
+@media(max-width:700px){.openBoard .headingLine{flex-direction:column;align-items:flex-start}.boardLinks{font-size:14px;gap:12px}}

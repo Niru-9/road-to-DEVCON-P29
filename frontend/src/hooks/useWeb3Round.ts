@@ -423,6 +423,7 @@ export function useWeb3Round() {
     dataError,
     refreshData,
     // Wallet
+    walletContext:walletRef.current,
     walletConnected,
     walletAddress,
     walletChainId,

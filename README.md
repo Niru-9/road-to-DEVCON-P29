@@ -6,7 +6,7 @@ Two projects each raise 0.0002 test ETH. One has two supporters. The other has o
 
 Chorus makes that question visible. It uses quadratic funding to give more weight to support from multiple eligible wallets. Anyone can browse the projects, compare the allocation and check the underlying transactions on Ethereum Sepolia.
 
-[Run on Windows](#run-on-windows) · [Sepolia results](#sepolia-results) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
+[Run on Windows](#run-on-windows) · [Sepolia results](#sepolia-results) · [How it works](#how-the-original-language-grants-round-works) · [Troubleshooting](#troubleshooting)
 
 ## The problem
 
@@ -20,7 +20,7 @@ We built Chorus to answer two questions in the same place. **Which projects have
 
 Use a **64-bit Windows x64** laptop with internet access. Install [Node.js 24 LTS for Windows x64](https://nodejs.org/en/download) and [Git for Windows](https://git-scm.com/download/win). Open a new **PowerShell** window after installing them.
 
-You can present the entire comparison without a wallet. The app reads the existing Sepolia round. You do not need a private key, an environment file, a separate database installation or a new contract deployment.
+You can present the entire comparison without a wallet. The app reads the existing Sepolia round. You do not need a private key, an environment file, a separate database installation or a new contract deployment to view the existing round.
 
 ### First run
 
@@ -53,6 +53,28 @@ npm.cmd start
 
 Press **Ctrl+C** to stop Chorus. One process serves the website and API on the same laptop. Run setup again after downloading a new version, with the server stopped.
 
+## Publish and sponsor community projects
+
+Each person runs Chorus on their own laptop and connects their own browser wallet. Share the GitHub link and the project number. Keep your wallet, recovery phrase, local database and environment files private. The local server only listens on your laptop. Both browsers independently read the same public Ethereum Sepolia directory.
+
+**Already have an older clone?** Stop Chorus with Ctrl+C. In PowerShell, from the project folder, run the following commands.
+
+```powershell
+git pull --ff-only
+npm.cmd run setup
+npm.cmd start
+```
+
+1. Open [Community projects](http://127.0.0.1:4182/app#community) in a browser with MetaMask. Unlock it, select your own account and connect to Ethereum Sepolia. You need Sepolia test ETH for gas. Browsing is free.
+2. Select **Create project**. Enter a public name, description, target and duration. The connected wallet receives the funds. Check the payout address carefully. The text cannot be edited or deleted once published.
+3. Only if **Set up directory in wallet** appears, the shared contract needs deployment. Any wallet can do this once for everyone. Review the gas in MetaMask. The deployer gets no special permissions. If a friend already deployed it, refresh before signing.
+4. Select **Review project**, then **Publish in wallet**. After confirmation, open **My projects**. Share the project number from the URL, for example `#entry-1`. Friends on the same local port can use the same URL after starting their own copy.
+5. On another laptop or using a different wallet, open **Community projects**, refresh and select the project. Verify the creator independently. Enter an amount, review and confirm in your wallet. Check **My sponsorships** and the transaction receipt. The creator can refresh the project to see the new total.
+
+**Community projects** accept direct test ETH from any wallet except the creator until the deadline. Gifts are sent immediately, even if the target is missed or exceeded. There is no escrow, refund or matching pool. Anyone can publish, so titles and claims are unverified. Never include sensitive information. The **Language grants** round below still uses its original eligibility list. An ineligible address can connect and use community projects.
+
+The [community contract](contracts/src/CommunityProjects.sol) uses the same deterministic address on Sepolia across installations, [0x0d79f3172c5c796e3451d5F5Ce5BA2B2E4f2473d](https://sepolia.etherscan.io/address/0x0d79f3172c5c796e3451d5F5Ce5BA2B2E4f2473d). The app checks the deployed code before use. The browser needs access to the public Sepolia RPC endpoint. Project details, wallet addresses and transactions are public. No private database is uploaded.
+
 ## Sepolia results
 
 The December 2026 round received **0.0004 test ETH** in direct gifts against a **0.001 test ETH** matching pool. The table records a snapshot taken while the round was open. The running app reads the latest state.
@@ -68,7 +90,7 @@ Amounts are in Sepolia test ETH. Estimates are rounded to eight decimal places. 
 
 [View the round on Sepolia Etherscan](https://sepolia.etherscan.io/address/0xa9aec52b9311ad29de94ae20ec76507d2046d6cd) · [Deployment and registration transactions](deployments/sepolia-december.json)
 
-## How it works
+## How the original language grants round works
 
 1. **Set up the round.** The organizer funds the pool, defines the contribution window and commits to a list of eligible wallets using a Merkle root. Each registered project has a payout address.
 2. **Choose a project.** Visitors can explore and save projects in their browser. During an open round, an eligible contributor can connect MetaMask on Ethereum Sepolia (chain ID `11155111`), review the amount and gas, and approve a gift. A payout wallet cannot fund its own project.
@@ -104,7 +126,7 @@ The local database is a cache. The contract is the source of truth for gifts and
 | The browser cannot connect | Keep the terminal open and wait for `Chorus ready`. Use the address printed there on the same laptop. |
 | The port is already in use | Check whether Chorus is already open. To use another port, enter `$env:PORT = "4183"` in PowerShell before starting and use the printed URL. |
 | Initial sync fails | Check internet access and retry. If the public Sepolia service is unavailable, set `RPC_URL` in the terminal to a working Ethereum Sepolia endpoint before starting. |
-| A new wallet cannot contribute | This round has a fixed eligibility list and a deadline. A new account can still browse the public results. |
+| A new wallet cannot contribute | This round has a fixed eligibility list and a deadline. A new account can browse public results and sponsor community projects. |
 
 ## Scope and limitations
 

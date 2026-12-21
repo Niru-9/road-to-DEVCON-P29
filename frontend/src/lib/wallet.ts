@@ -43,9 +43,23 @@ export function getLocalTestBridge(): LocalTestBridge | null {
   return bridge;
 }
 
+// Prefer MetaMask when Brave also injects its own wallet. Pin the provider
+// so account events and transaction prompts always use the same extension.
+let selected:EIP1193Provider|undefined
 export function getInjectedProvider(): EIP1193Provider | null {
   if (typeof window === 'undefined') return null;
-  return (window as unknown as { ethereum?: EIP1193Provider }).ethereum ?? null;
+  if(selected) return selected;
+  const wallets: {info:{rdns:string};provider:EIP1193Provider}[]=[]
+  const collect=(event:Event)=>{
+    const wallet=(event as CustomEvent).detail
+    if(wallet?.info && typeof wallet.provider?.request==='function')wallets.push(wallet)
+  }
+  window.addEventListener('eip6963:announceProvider',collect)
+  window.dispatchEvent(new Event('eip6963:requestProvider'))
+  window.removeEventListener('eip6963:announceProvider',collect)
+  const fallback=(window as unknown as {ethereum?:EIP1193Provider}).ethereum
+  selected=wallets.find(w=>w.info.rdns==='io.metamask')?.provider ?? fallback ?? wallets[0]?.provider
+  return selected ?? null;
 }
 
 export function walletAvailable(): boolean {

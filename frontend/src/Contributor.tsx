@@ -1,3 +1,4 @@
+import {OpenProjects} from './OpenProjects';
 import { WalletPanel, WalletActivity, TransactionNotice } from './WalletPanel';
 import { useEffect, useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
@@ -30,7 +31,11 @@ export default function Contributor(){
   },[]);
   useEffect(()=>{
     document.title='Chorus | '+(tabs.find(([key])=>key===page)?.[1]||'Project');
-    if(loading || !focusNextPage.current) return;
+    if(!focusNextPage.current) return;
+    if(document.querySelector('.openBoard h1')){
+      focusNextPage.current=false;window.scrollTo(0,0);document.querySelector<HTMLElement>('.openBoard h1')?.focus();return;
+    }
+    if(loading)return;
     focusNextPage.current=false;
     window.scrollTo(0,0);
     heading.current?.focus({preventScroll:true});
@@ -45,6 +50,7 @@ export default function Contributor(){
   const end=available?round.round?.endTime:archivedRound?Number(archivedRound.constructor.endTime):null;
   const live=round.config.chainId===11155111 && available && round.round?.phase==='open' && round.results?.round.phase==='open'
     && (!end || Date.now()<=end*1000);
+  const community=['create','community','mine','sponsored'].includes(page)||page.startsWith('entry-');
   const saved=page==='saved';
   const giving=page==='giving';
   const items=saved?list.filter(p=>local.saved.includes(p.id)):list;
@@ -87,8 +93,9 @@ export default function Contributor(){
       <span className="sr-only" role="status">{announcement}</span>
       {round.dataLoading && !loading && <span className="sr-only" role="status">Refreshing round…</span>}
       <TransactionNotice round={round}/>
+      {!community && <div className="boardLinks"><a href="#community">Community projects →</a><a href="#create">+ Create project</a></div>}
       {temporary && <p role="alert">Your browser has disabled storage. Changes will last until you reload.</p>}
-      {loading?<section className="roundLoading" role="status">
+      {community?<OpenProjects key={page} round={round} page={page}/>:loading?<section className="roundLoading" role="status">
         <h1>{page==='results'?'Round results':giving?'My giving':saved?'Saved projects':page.startsWith('project-')?'Project':'Language grants'}</h1>
         <p>Loading {giving?'contributions':page==='results'?'results':'project details'}…</p>
       </section>:!available && !archivedRound && !giving?<section className="roundLoading">
@@ -107,7 +114,7 @@ export default function Contributor(){
           <p role="status">{round.dataLoading?'Loading results…':'We couldn’t verify the round totals. Refresh the round to try again.'}</p>}
       </div>:giving?<div className="personal">
         <h1 ref={heading} tabIndex={-1}>My giving</h1>
-        <WalletActivity round={round} available={available}/>
+        <a className="textLink" href="#sponsored">My community sponsorships →</a><WalletActivity round={round} available={available}/>
       </div>:selected && detail?<div>
         <a href="#discover" className="returnLink"><ArrowLeft size={16}/>All projects</a>
         <div className="detailLayout">
@@ -180,7 +187,7 @@ export default function Contributor(){
 
       </>}
     </main>
-    <footer className="appFrame appLine"><a href="/#method">How matching works <ArrowUpRight size={15}/></a>
-      <button disabled={round.dataLoading} onClick={()=>void round.refreshData()}>{round.dataLoading?'Checking…':'Refresh round'}</button><a href="/#questions">Help <ArrowUpRight size={15}/></a></footer>
+    {!community && <footer className="appFrame appLine"><a href="/#method">How matching works <ArrowUpRight size={15}/></a>
+      <button disabled={round.dataLoading} onClick={()=>void round.refreshData()}>{round.dataLoading?'Checking…':'Refresh round'}</button><a href="/#questions">Help <ArrowUpRight size={15}/></a></footer>}
   </div>;
 }
