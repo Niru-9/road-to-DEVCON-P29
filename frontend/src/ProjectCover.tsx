@@ -1,11 +1,13 @@
+import type {LucideIcon} from 'lucide-react';
 import {useId} from 'react';
 
-export function ProjectCover({kind}:{kind:string}) {
+export function ProjectCover({kind,artwork}:{kind:string;artwork?:{icon:LucideIcon;palette:string[];reverse:boolean}}) {
   const id=useId().replace(/:/g,'');
   const film=kind==='video';
-  const ink=film?'#482410':'#25205b';
+  const Icon=artwork?.icon;
+  const ink=artwork?.palette[2]??(film?'#482410':'#25205b');
   const paper=film?'#fff2d7':'#fcf9ee';
-  const tone=film?'#f68b45':'#8982f2';
+  const tone=artwork?.palette[1]??(film?'#f68b45':'#8982f2');
   return <svg className="cover" aria-hidden="true" viewBox="0 0 540 194" width="540" height="194"
     preserveAspectRatio="xMidYMid slice" fill="none" stroke={ink} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
     <defs>
@@ -16,8 +18,8 @@ export function ProjectCover({kind}:{kind:string}) {
         <path d="M0 0V4" strokeWidth="2.6"/>
       </pattern>
     </defs>
-    <rect width="540" height="194" fill={film?'#ffd09d':'#c9c8ff'} stroke="none"/>
-    <g transform={film?'translate(540 0) scale(-1 1)':undefined}>
+    <rect width="540" height="194" fill={artwork?.palette[0]??(film?'#ffd09d':'#c9c8ff')} stroke="none"/>
+    <g transform={film||artwork?.reverse?'translate(540 0) scale(-1 1)':undefined}>
       <circle cx="104" cy="191" r="126" stroke="none" fill={'url(#'+id+'dots)'} opacity=".25"/>
       <circle cx="422" cy="18" r="88" fill={'url(#'+id+'dots)'} opacity=".24" stroke="none"/>
       <path d="M-9 138 Q68 204 163 155 T370 129 T557 90" strokeWidth="1" opacity=".52" strokeDasharray="5 5"/>
@@ -26,7 +28,16 @@ export function ProjectCover({kind}:{kind:string}) {
         <circle cx="112" cy="99" r="3"/><circle cx="433" cy="106" r="3"/>
       </g>
     </g>
-    {film?<g transform="rotate(6 267 96)">
+    {Icon?<g transform={'rotate('+(artwork?.reverse?7:-7)+' 270 97)'}>
+      <rect x="185" y="42" width="174" height="118" rx="12" transform="rotate(15 270 97)" fill={ink}/>
+      <rect x="180" y="36" width="174" height="118" rx="12" transform="rotate(15 270 97)" fill={tone}/>
+      <rect x="196" y="35" width="150" height="132" rx="14" fill={'url(#'+id+'lines)'}/>
+      <rect x="191" y="29" width="150" height="132" rx="14" fill={paper}/>
+      <circle cx="266" cy="95" r="51" fill={tone}/>
+      <circle cx="266" cy="95" r="44" fill={paper} strokeWidth="1.5"/>
+      <Icon x="235" y="64" size={62} strokeWidth={1.6} color={ink}/>
+      <path d="M180 39l-13 -8m22 1l-6 -14m-8 33l-14 -1M358 145l12 7m-22 3l6 13" strokeWidth="3"/>
+    </g>:film?<g transform="rotate(6 267 96)">
       <rect x="205" y="33" width="156" height="124" rx="10" fill={ink}/>
       <rect x="199" y="27" width="156" height="124" rx="10" fill={paper}/>
       <path d="M200 48H354"/>

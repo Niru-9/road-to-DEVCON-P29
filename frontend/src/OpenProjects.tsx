@@ -1,3 +1,4 @@
+import {CommunityCover} from './CommunityCover'
 import {ProjectEditor} from './ProjectEditor'
 import {useEffect,useState} from 'react'
 import {parseAbiItem,parseEventLogs,encodeFunctionData,formatEther,parseEther,zeroAddress,type Address,type Hex} from 'viem'
@@ -133,6 +134,7 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
     {failed?<p role="alert">Couldn’t load this page from Sepolia. Check your connection or project link.</p>:!data?<p role="status">Checking Sepolia…</p>:
     creating||id? id&&!p?<p>Project unavailable.</p>:<div className="detailLayout">
       <article>
+        <div className="detailCover"><CommunityCover title={creating?title:p!.title} description={creating?description:p!.description}/></div>
         {creating?<fieldset disabled={busy||review}>
           <label>Project name<input value={title} onChange={e=>name(e.target.value)}/></label>
           <small>{bytes(title)} / 96 bytes</small>
@@ -161,6 +163,7 @@ export function OpenProjects({round:r,page}:{round:Web3Round;page:string}){
       </aside>
     </div>:filter&&!r.walletConnected?access:!data.items.length?<p>{filter?'No projects here yet.':'Be the first to publish a community project.'}</p>:<>
       <div className="shelf">{data.items.map(item=><article className="listing" key={String(item.project.id)}>
+        <div className="print"><a href={'#entry-'+item.project.id} tabIndex={-1} aria-label={item.project.title}><CommunityCover {...item.project}/></a></div>
         <div className="listingBody"><h2><a href={'#entry-'+item.project.id}>{item.project.title}</a></h2>
           <p>{item.project.description}</p>{summary(item)}
           <a className="textLink" href={'#entry-'+item.project.id}>View project →</a>
